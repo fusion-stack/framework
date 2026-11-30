@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use FusionStack\Laravel\Http\ApiResponse;
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
 use Workbench\App\Http\Controllers\OrderController;
+use Workbench\App\Http\Requests\ResendConfirmationRequest;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Customer;
 use Workbench\App\Models\Order;
@@ -34,6 +36,11 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::post('orders', [OrderController::class, 'store']);
     Route::get('orders/{order}', [OrderController::class, 'show']);
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
+    // A plain action endpoint: ApiRequest validation and ApiResponse helpers.
+    Route::post('orders/{order}/resend-confirmation', fn (ResendConfirmationRequest $request, Order $order) => ApiResponse::accepted(
+        ['status' => 'queued', 'to' => $request->validated('email', 'customer@example.test')],
+        location: url("/v1/orders/{$order->getKey()}"),
+    ))->name('orders.resend-confirmation');
     // Endpoint-level version changes: see the Versioning classes registered in WorkbenchServiceProvider.
     Route::get('orders/{order}/summary', fn (Order $order) => ['reference' => $order->reference, 'total_cents' => $order->total_cents])
         ->name('orders.summary');
