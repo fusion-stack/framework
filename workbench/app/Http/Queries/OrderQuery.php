@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Workbench\App\Http\Queries;
 
+use FusionStack\Laravel\OpenApi\Describe;
 use FusionStack\Laravel\Query\ApiQuery;
 use Workbench\App\Models\Order;
 
 /** @extends ApiQuery<Order> */
+#[Describe('status', 'pending, paid, shipped or cancelled.')]
+#[Describe('search', "Matches part of the order reference or the customer's name.")]
 final class OrderQuery extends ApiQuery
 {
     protected string $model = Order::class;

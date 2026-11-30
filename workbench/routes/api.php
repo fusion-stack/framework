@@ -5,6 +5,7 @@ declare(strict_types=1);
 use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
 use FusionStack\Laravel\OpenApi\Changelog;
+use FusionStack\Laravel\OpenApi\Endpoint;
 use FusionStack\Laravel\OpenApi\Generator;
 use FusionStack\Laravel\Versioning\ApiVersion;
 use FusionStack\Laravel\Versioning\VersionRegistry;
@@ -59,7 +60,7 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('orders/{order}', [OrderController::class, 'show']);
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
     // A plain action endpoint: ApiRequest validation and ApiResponse helpers.
-    Route::post('orders/{order}/resend-confirmation', fn (ResendConfirmationRequest $request, Order $order) => ApiResponse::accepted(
+    Route::post('orders/{order}/resend-confirmation', #[Endpoint('Resend the confirmation email')] fn (ResendConfirmationRequest $request, Order $order) => ApiResponse::accepted(
         ['status' => 'queued', 'to' => $request->validated('email', 'customer@example.test')],
         location: url("/v1/orders/{$order->getKey()}"),
     ))->name('orders.resend-confirmation');
