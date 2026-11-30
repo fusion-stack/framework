@@ -20,11 +20,12 @@ use Workbench\App\Http\Controllers\OrderController;
 // Request console for sending requests to this API from a browser.
 Route::get('/', fn () => response()->file(dirname(__DIR__).'/resources/console.html'));
 
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index']);
     Route::get('customers/{customer}', [CustomerController::class, 'show']);
 
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
     Route::get('orders/{order}', [OrderController::class, 'show']);
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
 });

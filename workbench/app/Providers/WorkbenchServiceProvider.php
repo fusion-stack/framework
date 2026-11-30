@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Workbench\App\Providers;
+
+use Illuminate\Support\ServiceProvider;
+
+final class WorkbenchServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // Versioning is on in the playground so Api-Version handling can be tried by hand.
+        config(['api.versions' => [
+            ...config()->array('api.versions'),
+            'enabled' => true,
+            'latest' => '2026-11-30.atlas',
+            'default' => '2026-06-01',
+            'changes' => [
+                '2026-06-01' => [],
+                '2026-11-30.atlas' => [],
+            ],
+            'retired' => ['2025-12-01'],
+            'upgrade_guide_url' => 'https://fusion-stack.dev/upgrading',
+        ]]);
+    }
+}

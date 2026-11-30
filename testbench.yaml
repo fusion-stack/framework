@@ -6,6 +6,7 @@ laravel: '@testbench'
 
 providers:
   - FusionStack\Laravel\ApiServiceProvider
+  - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:
   - workbench/database/migrations

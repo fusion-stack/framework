@@ -16,5 +16,9 @@ final class DatabaseSeeder extends Seeder
             ->count(5)
             ->has(Order::factory()->count(3))
             ->create();
+
+        // Fixed states for the request console's cancel examples.
+        Order::query()->whereKey(1)->update(['status' => 'shipped']);
+        Order::query()->whereKey(2)->update(['status' => 'pending']);
     }
 }

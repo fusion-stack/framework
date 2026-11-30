@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Workbench\App\Http\Controllers;
 
+use FusionStack\Laravel\Errors\ApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
+use Workbench\App\ErrorCode;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Order;
 
@@ -38,6 +40,17 @@ final class OrderController
             'total_cents' => $request->integer('data.attributes.total_cents'),
             'currency' => $request->string('data.attributes.currency')->upper()->toString(),
         ]);
+
+        return new OrderResource($order);
+    }
+
+    public function cancel(Order $order): OrderResource
+    {
+        if (! in_array($order->status, ['pending', 'paid'], true)) {
+            throw new ApiException(ErrorCode::OrderNotCancellable, "Order {$order->reference} is {$order->status}, so it cannot be cancelled.");
+        }
+
+        $order->update(['status' => 'cancelled']);
 
         return new OrderResource($order);
     }
