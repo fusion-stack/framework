@@ -79,6 +79,10 @@ const examples = [
   { label: 'Action endpoints' },
   { method: 'POST', path: '/v1/orders/1/resend-confirmation', body: { email: 'ada@example.test' }, note: 'ApiResponse::accepted: 202 + Location' },
   { method: 'POST', path: '/v1/orders/1/resend-confirmation', body: { email: 'not-an-email' }, note: 'ApiRequest validation: 422' },
+  { label: 'Idempotency ({key} is new each page load)' },
+  { method: 'POST', path: '/v1/orders', headers: 'Idempotency-Key: {key}', body: { data: { type: 'orders', attributes: { total_cents: 1999, currency: 'GBP' }, relationships: { customer: { data: { type: 'customers', id: '1' } } } } }, note: 'first request creates the order' },
+  { method: 'POST', path: '/v1/orders', headers: 'Idempotency-Key: {key}', body: { data: { type: 'orders', attributes: { total_cents: 1999, currency: 'GBP' }, relationships: { customer: { data: { type: 'customers', id: '1' } } } } }, note: 'retry: replayed, same order' },
+  { method: 'POST', path: '/v1/orders', headers: 'Idempotency-Key: {key}', body: { data: { type: 'orders', attributes: { total_cents: 2999, currency: 'GBP' }, relationships: { customer: { data: { type: 'customers', id: '1' } } } } }, note: 'key reused, other body: 422' },
   { label: 'Versions' },
   { method: 'GET', path: '/v1/orders/1', note: 'no Api-Version: default', },
   { method: 'GET', path: '/v1/orders/1', headers: 'Api-Version: 2026-11-30', note: 'date of 2026-11-30.atlas' },
@@ -114,7 +118,10 @@ const examples = [
   { method: 'DELETE', path: '/v1/orders', note: 'method not allowed: 405' },
 ];
 const $ = (id) => document.getElementById(id);
+// A fresh Idempotency-Key per page load, so the idempotency examples start from a first request.
+const idempotencyKey = `console-${Date.now().toString(36)}`;
 for (const example of examples) {
+  if (example.headers) example.headers = example.headers.replace('{key}', idempotencyKey);
   if (example.label) {
     const heading = document.createElement('h2');
     heading.textContent = example.label;
