@@ -10,7 +10,9 @@ use FusionStack\Laravel\Tests\Fixtures\Query\Order;
 use FusionStack\Laravel\Tests\Fixtures\Query\OrderQuery;
 use FusionStack\Laravel\Tests\Fixtures\Query\OrderResource;
 use FusionStack\Laravel\Tests\Fixtures\Query\RenameOrderAmountToTotal;
+use FusionStack\Mcp\ApiResource;
 use FusionStack\Mcp\ApiTool;
+use FusionStack\Mcp\McpResource;
 use FusionStack\Mcp\McpTool;
 use FusionStack\Mcp\Testing\InteractsWithMcp;
 use FusionStack\Mcp\ToolRegistry;
@@ -41,6 +43,14 @@ final class McpOrderController
     public function index(OrderQuery $query): AnonymousResourceCollection
     {
         return OrderResource::collection($query->paginate());
+    }
+
+    #[McpResource(uri: 'api://orders/paid', name: 'paid_orders')]
+    #[RequiresScope('orders:read', 'Read orders.')]
+    #[Endpoint('Paid orders')]
+    public function paid(OrderQuery $query): AnonymousResourceCollection
+    {
+        return OrderResource::collection(Order::query()->where('status', 'paid')->get());
     }
 
     // Not marked: never a tool.
@@ -99,6 +109,8 @@ beforeEach(function (): void {
             'idempotency_key' => $request->header('Idempotency-Key'),
             'api_version' => $request->header('Api-Version'),
         ]);
+        Route::get('paid-orders', [McpOrderController::class, 'paid']);
+        Route::get('statuses', #[McpResource] #[Endpoint('Order statuses', 'What each status means.')] fn () => ['paid' => 'Paid, not shipped']);
         Route::post('notes', #[McpTool(name: 'add_note', destructive: false)] #[Endpoint('Add a note')] fn (AddNoteRequest $request) => ['note' => $request->validated('note')]);
     });
     // Outside the API pipeline: never a tool, even when marked.
@@ -200,7 +212,7 @@ it('sends the body argument as the request body', function (): void {
     $this->callMcpTool('add_note', ['body' => ['note' => 'Far too long']])->assertHasErrors(['validation_failed: ', '(/note)']);
 });
 
-it('logs each call with its request ID and client', function (): void {
+it('logs each call and read with its request ID and client', function (): void {
     config(['logging.channels.mcp_test' => ['driver' => 'monolog', 'handler' => TestHandler::class], 'api.mcp.log_channel' => 'mcp_test']);
     [$key, $plain] = ApiKey::issue('Write', ['orders:*']);
 
@@ -211,6 +223,13 @@ it('logs each call with its request ID and client', function (): void {
         ->and($records[0]->message)->toBe('MCP tool call: cancel_an_order')
         ->and($records[0]->context)->toMatchArray(['tool' => 'cancel_an_order', 'client' => "api_key:{$key->id}", 'status' => 200])
         ->and($records[0]->context['request_id'])->toStartWith('req_');
+
+    $this->readMcpResource('api://orders/paid', token: $plain);
+
+    $records = Log::channel('mcp_test')->getLogger()->getHandlers()[0]->getRecords();
+    expect($records)->toHaveCount(2)
+        ->and($records[1]->message)->toBe('MCP resource read: api://orders/paid')
+        ->and($records[1]->context)->toMatchArray(['resource' => 'api://orders/paid', 'client' => "api_key:{$key->id}", 'status' => 200]);
 });
 
 it('requires mutating endpoints to say whether they are destructive, and tool names to be unique', function (): void {
@@ -221,7 +240,62 @@ it('requires mutating endpoints to say whether they are destructive, and tool na
     expect(fn () => app(ToolRegistry::class)->tools())->toThrow(LogicException::class, 'Two endpoints are exposed as the MCP tool [list_orders]');
 });
 
-it('lists tools with their scopes and safety', function (): void {
+it('exposes marked GET endpoints as resources, with URIs from their paths', function (): void {
+    $resources = collect(app(ToolRegistry::class)->resources())->keyBy(fn (ApiResource $resource): string => $resource->uri());
+
+    expect($resources->keys()->all())->toBe(['api://orders/paid', 'api://statuses'])
+        ->and($resources['api://statuses']->toArray())->toMatchArray([
+            'name' => 'order_statuses', 'title' => 'Order statuses', 'description' => "Order statuses\n\nWhat each status means.", 'mimeType' => 'application/json',
+        ])
+        ->and($resources['api://orders/paid']->name())->toBe('paid_orders')
+        ->and($resources['api://orders/paid']->scopes)->toBe(['orders:read'])
+        // A resource is not also a tool.
+        ->and(collect(app(ToolRegistry::class)->tools())->map->name()->all())->not->toContain('order_statuses', 'paid_orders');
+});
+
+it('reads resources through the API pipeline, flattened, with the caller\'s key', function (): void {
+    [, $read] = ApiKey::issue('Read', ['orders:read']);
+    [, $other] = ApiKey::issue('Other', ['customers:read']);
+    $json = fn ($response): mixed => json_decode((fn () => $this->content())->call($response)[0], true);
+
+    expect($json($this->readMcpResource('api://statuses')->assertOk()))->toBe(['paid' => 'Paid, not shipped']);
+
+    $paid = $json($this->readMcpResource('api://orders/paid', token: $read)->assertOk());
+    expect($paid['data'])->toHaveCount(1)
+        ->and($paid['data'][0])->toMatchArray(['type' => 'orders', 'reference' => 'ORD-1', 'total' => 300])
+        // Flattened: attributes sit on the object, not under `attributes`.
+        ->and($paid['data'][0])->not->toHaveKey('attributes');
+
+    $this->readMcpResource('api://orders/paid', token: $other)
+        ->assertHasErrors(['insufficient_scope: This request needs the [orders:read] scope.', 'Request ID: req_']);
+    $this->readMcpResource('api://orders/paid')->assertHasErrors(['unauthenticated: ']);
+});
+
+it('reads resources in the configured version', function (): void {
+    config(['api.mcp.version' => '2026-01-01']);
+    [, $read] = ApiKey::issue('Read', ['orders:read']);
+
+    $this->readMcpResource('api://orders/paid', token: $read)
+        ->assertSee('"amount":300')
+        ->assertDontSee('"total"');
+});
+
+it('allows only GET endpoints without path parameters as resources, with unique URIs', function (): void {
+    Route::middleware('fusion-stack')->get('orders/{order}/lines', #[McpResource] #[Endpoint('Lines')] fn () => []);
+    expect(fn () => app(ToolRegistry::class)->resources())->toThrow(LogicException::class, 'GET /orders/{order}/lines cannot be an MCP resource');
+});
+
+it('rejects two resources with one URI', function (): void {
+    Route::middleware('fusion-stack')->get('more-statuses', #[McpResource(uri: 'api://statuses')] #[Endpoint('More statuses')] fn () => []);
+    expect(fn () => app(ToolRegistry::class)->resources())->toThrow(LogicException::class, 'Two endpoints are exposed as the MCP resource [api://statuses]');
+});
+
+it('rejects a mutating endpoint as a resource', function (): void {
+    Route::middleware('fusion-stack')->post('refresh', #[McpResource] #[Endpoint('Refresh')] fn () => []);
+    expect(fn () => app(ToolRegistry::class)->resources())->toThrow(LogicException::class, 'POST /refresh cannot be an MCP resource');
+});
+
+it('lists tools and resources with their scopes and safety', function (): void {
     $this->artisan('api:mcp:list')
         ->expectsTable(['Tool', 'Endpoint', 'Safety', 'Scopes'], [
             ['add_note', 'POST /notes', 'additive', '-'],
@@ -229,6 +303,11 @@ it('lists tools with their scopes and safety', function (): void {
             ['echo_headers', 'POST /echo', 'additive', '-'],
             ['list_orders', 'GET /orders', 'read-only', '-'],
         ])
+        ->expectsTable(['Resource', 'Endpoint', 'Scopes'], [
+            ['api://orders/paid', 'GET /paid-orders', 'orders:read'],
+            ['api://statuses', 'GET /statuses', '-'],
+        ])
+        ->expectsOutputToContain('4 tools and 2 resources, speaking API version 2026-06-01.')
         ->assertSuccessful();
 });
 
@@ -237,6 +316,12 @@ it('serves the tools over MCP at the configured path', function (): void {
 
     $list = $this->postJson('mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'], $headers)->assertOk();
     expect(collect($list->json('result.tools'))->pluck('name')->all())->toBe(['add_note', 'cancel_an_order', 'echo_headers', 'list_orders']);
+
+    $resources = $this->postJson('mcp', ['jsonrpc' => '2.0', 'id' => 3, 'method' => 'resources/list'], $headers)->assertOk();
+    expect(collect($resources->json('result.resources'))->pluck('uri')->all())->toBe(['api://orders/paid', 'api://statuses']);
+
+    $read = $this->postJson('mcp', ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'resources/read', 'params' => ['uri' => 'api://statuses']], $headers)->assertOk();
+    expect(json_decode($read->json('result.contents.0.text'), true))->toBe(['paid' => 'Paid, not shipped']);
 
     $call = $this->postJson('mcp', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'list_orders', 'arguments' => ['sort' => ['total']]]], $headers)->assertOk();
     expect($call->json('result.isError'))->toBeFalse()

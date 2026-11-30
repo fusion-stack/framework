@@ -143,6 +143,8 @@ const examples = [
   { method: 'POST', path: '/mcp', headers: 'Content-Type: application/json\nAccept: application/json, text/event-stream', body: { jsonrpc: '2.0', id: 1, method: 'tools/list' }, note: 'the #[McpTool] endpoints, with safety hints' },
   { method: 'POST', path: '/mcp', headers: 'Content-Type: application/json\nAccept: application/json, text/event-stream', body: { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_orders', arguments: { include: ['customer'], sort: ['-total_cents'], page: { size: 2 } } } }, note: 'flattened orders, customers nested' },
   { method: 'POST', path: '/mcp', headers: 'Content-Type: application/json\nAccept: application/json, text/event-stream\nAuthorization: Bearer fs_test_playground_read', body: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'cancel_order', arguments: { order: 2 } } }, note: 'read-only key: insufficient_scope error' },
+  { method: 'POST', path: '/mcp', headers: 'Content-Type: application/json\nAccept: application/json, text/event-stream', body: { jsonrpc: '2.0', id: 4, method: 'resources/list' }, note: 'the #[McpResource] endpoints' },
+  { method: 'POST', path: '/mcp', headers: 'Content-Type: application/json\nAccept: application/json, text/event-stream', body: { jsonrpc: '2.0', id: 5, method: 'resources/read', params: { uri: 'api://v1/order-statuses' } }, note: 'read reference data' },
   { label: 'Contract (php artisan api:openapi and api:changelog)' },
   { method: 'GET', path: '/openapi.json', note: 'latest: full_name, every endpoint' },
   { method: 'GET', path: '/openapi.json?version=2026-06-01', note: 'old version: name, summary, no receipt' },

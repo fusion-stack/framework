@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Config;
 use Laravel\Mcp\Server as McpServer;
 
 /**
- * The MCP server for the API: one tool per endpoint marked #[McpTool].
+ * The MCP server for the API: a tool per endpoint marked #[McpTool], and a read-only resource
+ * per endpoint marked #[McpResource].
  */
 class Server extends McpServer
 {
@@ -23,5 +24,6 @@ class Server extends McpServer
         $name = Config::get('api.mcp.name') ?? Config::get('app.name');
         $this->name = is_string($name) ? $name : $this->name;
         $this->tools = app(ToolRegistry::class)->tools();
+        $this->resources = app(ToolRegistry::class)->resources();
     }
 }

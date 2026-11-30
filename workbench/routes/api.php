@@ -12,6 +12,7 @@ use FusionStack\Laravel\Versioning\VersionRegistry;
 use FusionStack\Laravel\Webhooks\Signer;
 use FusionStack\Laravel\Webhooks\WebhookDelivery;
 use FusionStack\Laravel\Webhooks\WebhookEndpoint;
+use FusionStack\Mcp\McpResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -79,6 +80,16 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
 
     // The cache key for this request: try reordering include, fields or query parameters.
     Route::get('cache-key', fn (Request $request) => ['key' => (string) CacheKey::for($request), 'parts' => CacheKey::for($request)->parts()]);
+
+    // Reference data for MCP clients to load once: see php artisan api:mcp:list.
+    Route::get('order-statuses', #[McpResource] #[Endpoint('Order statuses', 'Every status an order can have, in fulfilment order, and what it means.')] fn () => [
+        'data' => [
+            ['status' => 'pending', 'description' => 'Placed, awaiting payment', 'cancellable' => true],
+            ['status' => 'paid', 'description' => 'Paid, not yet shipped', 'cancellable' => true],
+            ['status' => 'shipped', 'description' => 'Handed to the courier', 'cancellable' => false],
+            ['status' => 'cancelled', 'description' => 'Cancelled before shipping', 'cancellable' => false],
+        ],
+    ])->name('order-statuses');
 
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);

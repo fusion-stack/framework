@@ -19,9 +19,10 @@ use ReflectionMethod;
 use stdClass;
 
 /**
- * Builds a tool for each `fusion-stack` route marked #[McpTool], from the endpoint's OpenAPI
- * operation in the tools' version: its summary and description, path and query parameters, and
- * request body. Routes the version does not have get no tool.
+ * Builds a tool for each `fusion-stack` route marked #[McpTool], and a resource for each marked
+ * #[McpResource], from the endpoint's OpenAPI operation in the tools' version: its summary and
+ * description, path and query parameters, and request body. Routes the version does not have
+ * are left out.
  */
 final class ToolRegistry
 {
@@ -55,35 +56,10 @@ final class ToolRegistry
      */
     public function tools(): array
     {
-        $marked = [];
-
-        foreach ($this->router->getRoutes()->getRoutes() as $route) {
-            $attribute = in_array('fusion-stack', $route->gatherMiddleware(), true) ? self::attribute($route) : null;
-
-            if ($attribute !== null) {
-                $marked[] = [$route, $attribute];
-            }
-        }
-
-        if ($marked === []) {
-            return [];
-        }
-
-        $paths = $this->generator->generate($this->version())['paths'];
-        $paths = is_array($paths) ? $paths : [];
         $tools = [];
 
-        foreach ($marked as [$route, $attribute]) {
-            $path = '/'.ltrim(str_replace('?}', '}', $route->uri()), '/');
-
-            foreach (array_diff($route->methods(), ['HEAD']) as $method) {
-                $operations = $paths[$path] ?? null;
-                $operation = is_array($operations) ? ($operations[strtolower($method)] ?? null) : null;
-
-                if (is_array($operation)) {
-                    $tools[] = $this->tool($attribute, $method, $path, $operation);
-                }
-            }
+        foreach ($this->operations(McpTool::class) as [$attribute, $method, $path, $operation]) {
+            $tools[] = $this->tool($attribute, $method, $path, $operation);
         }
 
         $names = array_map(fn (ApiTool $tool): string => $tool->name(), $tools);
@@ -97,6 +73,88 @@ final class ToolRegistry
         usort($tools, fn (ApiTool $a, ApiTool $b): int => strcmp($a->name(), $b->name()));
 
         return $tools;
+    }
+
+    /**
+     * @return list<ApiResource>
+     */
+    public function resources(): array
+    {
+        $resources = [];
+
+        foreach ($this->operations(McpResource::class) as [$attribute, $method, $path, $operation]) {
+            if ($method !== 'GET' || str_contains($path, '{')) {
+                throw new LogicException("{$method} {$path} cannot be an MCP resource: resources are GET endpoints without path parameters. Use #[McpTool] instead.");
+            }
+
+            $summary = is_string($operation['summary'] ?? null) ? $operation['summary'] : "GET {$path}";
+            $details = is_string($operation['description'] ?? null) ? $operation['description'] : '';
+            $scopes = $operation['x-required-scopes'] ?? [];
+
+            $resources[] = new ApiResource(
+                resourceUri: $attribute->uri ?? 'api://'.ltrim($path, '/'),
+                resourceName: $attribute->name ?? Str::snake(preg_replace('/[^A-Za-z0-9]+/', ' ', $summary) ?? $summary),
+                resourceTitle: $summary,
+                resourceDescription: $attribute->description ?? trim($summary.($details === '' ? '' : "\n\n{$details}")),
+                path: $path,
+                scopes: is_array($scopes) ? array_values(array_filter($scopes, is_string(...))) : [],
+            );
+        }
+
+        foreach (array_count_values(array_map(fn (ApiResource $resource): string => $resource->uri(), $resources)) as $uri => $count) {
+            if ($count > 1) {
+                throw new LogicException("Two endpoints are exposed as the MCP resource [{$uri}]. Give one a uri with #[McpResource(uri: ...)].");
+            }
+        }
+
+        usort($resources, fn (ApiResource $a, ApiResource $b): int => strcmp($a->uri(), $b->uri()));
+
+        return $resources;
+    }
+
+    /**
+     * The OpenAPI operations, in the tools' version, of the `fusion-stack` routes whose action
+     * carries $class. Routes the version does not have are left out.
+     *
+     * @template T of McpTool|McpResource
+     *
+     * @param  class-string<T>  $class
+     * @return list<array{T, string, string, array<array-key, mixed>}>
+     */
+    private function operations(string $class): array
+    {
+        $marked = [];
+
+        foreach ($this->router->getRoutes()->getRoutes() as $route) {
+            $attribute = in_array('fusion-stack', $route->gatherMiddleware(), true) ? self::attribute($route, $class) : null;
+
+            if ($attribute !== null) {
+                $marked[] = [$route, $attribute];
+            }
+        }
+
+        if ($marked === []) {
+            return [];
+        }
+
+        $paths = $this->generator->generate($this->version())['paths'];
+        $paths = is_array($paths) ? $paths : [];
+        $operations = [];
+
+        foreach ($marked as [$route, $attribute]) {
+            $path = '/'.ltrim(str_replace('?}', '}', $route->uri()), '/');
+
+            foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                $byMethod = $paths[$path] ?? null;
+                $operation = is_array($byMethod) ? ($byMethod[strtolower($method)] ?? null) : null;
+
+                if (is_array($operation)) {
+                    $operations[] = [$attribute, $method, $path, $operation];
+                }
+            }
+        }
+
+        return $operations;
     }
 
     /**
@@ -219,7 +277,13 @@ final class ToolRegistry
         return $properties;
     }
 
-    private static function attribute(Route $route): ?McpTool
+    /**
+     * @template T of object
+     *
+     * @param  class-string<T>  $class
+     * @return T|null
+     */
+    private static function attribute(Route $route, string $class): ?object
     {
         $uses = $route->getAction('uses');
         $controller = $route->getControllerClass();
@@ -229,6 +293,6 @@ final class ToolRegistry
             default => null,
         };
 
-        return ($reflection?->getAttributes(McpTool::class)[0] ?? null)?->newInstance();
+        return ($reflection?->getAttributes($class)[0] ?? null)?->newInstance();
     }
 }
