@@ -1,0 +1,1938 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fusion Stack Playground",
+    "version": "2026-11-30.atlas"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000"
+    }
+  ],
+  "paths": {
+    "/v1/cache-key": {
+      "get": {
+        "operationId": "getV1CacheKey",
+        "summary": "GET /v1/cache-key",
+        "tags": [
+          "cache-key"
+        ],
+        "parameters": [
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/customers": {
+      "get": {
+        "operationId": "getV1Customers",
+        "summary": "List customers",
+        "tags": [
+          "customers"
+        ],
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Related resources to include, comma-separated. Allowed: orders. Nested paths include their parents.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[customers]",
+            "in": "query",
+            "description": "Only these fields of customers, comma-separated: full_name, email, created_at, orders.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "email",
+                  "created_at",
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[orders]",
+            "in": "query",
+            "description": "Only these fields of orders, comma-separated: reference, status, total_cents, currency, created_at, customer.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "filter[email]",
+            "in": "query",
+            "description": "Only results whose email matches.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, `-` for descending. Allowed: full_name, created_at. Defaults to by ID.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "created_at",
+                  "-full_name",
+                  "-created_at"
+                ]
+              }
+            }
+          },
+          {
+            "name": "page[size]",
+            "in": "query",
+            "description": "Results per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "page[number]",
+            "in": "query",
+            "description": "The page, from 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of resources.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CustomersResource"
+                      }
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "first": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "prev": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "last": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "object",
+                          "properties": {
+                            "size": {
+                              "type": "integer"
+                            },
+                            "number": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "1",
+                      "type": "customers",
+                      "attributes": {
+                        "full_name": "Javier Schuster",
+                        "email": "nelson.abbott@example.com",
+                        "created_at": "2026-01-01T12:00:00.000000Z"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postV1Customers",
+        "summary": "Create a customer",
+        "tags": [
+          "customers"
+        ],
+        "parameters": [
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, such as a UUID, to retry the request safely.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "customers"
+                        ]
+                      },
+                      "attributes": {
+                        "type": "object",
+                        "properties": {
+                          "full_name": {
+                            "maxLength": 255,
+                            "type": "string"
+                          },
+                          "email": {
+                            "format": "email",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "full_name",
+                          "email"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "attributes"
+                    ]
+                  }
+                },
+                "required": [
+                  "data"
+                ]
+              },
+              "example": {
+                "data": {
+                  "type": "customers",
+                  "attributes": {
+                    "full_name": "Javier Schuster",
+                    "email": "ddurgan@example.com"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The resource.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomersResource"
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1",
+                    "type": "customers",
+                    "attributes": {
+                      "full_name": "Javier Schuster",
+                      "email": "ddurgan@example.com",
+                      "created_at": "2026-01-01T12:00:00.000000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/customers/{customer}": {
+      "get": {
+        "operationId": "getV1CustomersCustomer",
+        "summary": "Get a customer",
+        "tags": [
+          "customers"
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Related resources to include, comma-separated. Allowed: orders. Nested paths include their parents.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[customers]",
+            "in": "query",
+            "description": "Only these fields of customers, comma-separated: full_name, email, created_at, orders.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "email",
+                  "created_at",
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[orders]",
+            "in": "query",
+            "description": "Only these fields of orders, comma-separated: reference, status, total_cents, currency, created_at, customer.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomersResource"
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1",
+                    "type": "customers",
+                    "attributes": {
+                      "full_name": "Javier Schuster",
+                      "email": "kimberly.gleason@example.org",
+                      "created_at": "2026-01-01T12:00:00.000000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/customers/{customer}/orders": {
+      "get": {
+        "operationId": "customers.orders",
+        "summary": "GET /v1/customers/{customer}/orders",
+        "tags": [
+          "customers"
+        ],
+        "parameters": [
+          {
+            "name": "customer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/orders": {
+      "get": {
+        "operationId": "getV1Orders",
+        "summary": "List orders",
+        "description": "Orders, newest first. Filter by status, total or reference, and include each customer.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Related resources to include, comma-separated. Allowed: customer. Nested paths include their parents.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[orders]",
+            "in": "query",
+            "description": "Only these fields of orders, comma-separated: reference, status, total_cents, currency, created_at, customer.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[customers]",
+            "in": "query",
+            "description": "Only these fields of customers, comma-separated: full_name, email, created_at, orders.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "email",
+                  "created_at",
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "filter[status]",
+            "in": "query",
+            "description": "Only results whose status matches. pending, paid, shipped or cancelled.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[status][in]",
+            "in": "query",
+            "description": "Only results whose status is one of these comma-separated values. pending, paid, shipped or cancelled.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "filter[total_cents][gte]",
+            "in": "query",
+            "description": "Only results whose total_cents is gte the value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[total_cents][lte]",
+            "in": "query",
+            "description": "Only results whose total_cents is lte the value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[total_cents][gt]",
+            "in": "query",
+            "description": "Only results whose total_cents is gt the value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[total_cents][lt]",
+            "in": "query",
+            "description": "Only results whose total_cents is lt the value.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[currency]",
+            "in": "query",
+            "description": "Only results whose currency matches.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter[search]",
+            "in": "query",
+            "description": "Only results whose search matches. Matches part of the order reference or the customer's name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Comma-separated fields, `-` for descending. Allowed: created_at, total_cents, reference. Defaults to by -created_at.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "created_at",
+                  "total_cents",
+                  "reference",
+                  "-created_at",
+                  "-total_cents",
+                  "-reference"
+                ]
+              }
+            }
+          },
+          {
+            "name": "page[size]",
+            "in": "query",
+            "description": "Results per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "page[after]",
+            "in": "query",
+            "description": "A cursor from `links.next`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page[before]",
+            "in": "query",
+            "description": "A cursor from `links.prev`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of resources.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrdersResource"
+                      }
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    },
+                    "links": {
+                      "type": "object",
+                      "properties": {
+                        "first": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "prev": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        },
+                        "last": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uri"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "object",
+                          "properties": {
+                            "size": {
+                              "type": "integer"
+                            },
+                            "number": {
+                              "type": "integer"
+                            },
+                            "total": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "1",
+                      "type": "orders",
+                      "attributes": {
+                        "reference": "ORD-XI4KYDCL",
+                        "status": "paid",
+                        "total_cents": 24481,
+                        "currency": "GBP",
+                        "created_at": "2026-01-01T12:00:00.000000Z"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "postV1Orders",
+        "summary": "Create an order",
+        "description": "Creates a pending order for a customer.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, such as a UUID, to retry the request safely.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.api+json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "orders"
+                        ]
+                      },
+                      "attributes": {
+                        "type": "object",
+                        "properties": {
+                          "total_cents": {
+                            "minimum": 0,
+                            "type": "integer",
+                            "description": "The order total in the smallest unit of the currency.",
+                            "examples": [
+                              4999
+                            ]
+                          },
+                          "currency": {
+                            "minLength": 3,
+                            "maxLength": 3,
+                            "type": "string",
+                            "description": "An ISO 4217 currency code.",
+                            "examples": [
+                              "GBP"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "total_cents",
+                          "currency"
+                        ]
+                      },
+                      "relationships": {
+                        "type": "object",
+                        "properties": {
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "data": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {}
+                                },
+                                "required": [
+                                  "id"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "data"
+                            ],
+                            "description": "The customer placing the order."
+                          }
+                        },
+                        "required": [
+                          "customer"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "attributes",
+                      "relationships"
+                    ]
+                  }
+                },
+                "required": [
+                  "data"
+                ]
+              },
+              "example": {
+                "data": {
+                  "type": "orders",
+                  "attributes": {
+                    "total_cents": 4999,
+                    "currency": "GBP"
+                  },
+                  "relationships": {
+                    "customer": {
+                      "data": {
+                        "id": "1"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The resource.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrdersResource"
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1",
+                    "type": "orders",
+                    "attributes": {
+                      "reference": "ORD-XI4KYDCL",
+                      "status": "paid",
+                      "total_cents": 24481,
+                      "currency": "GBP",
+                      "created_at": "2026-01-01T12:00:00.000000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order}": {
+      "get": {
+        "operationId": "getV1OrdersOrder",
+        "summary": "Get an order",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "description": "Related resources to include, comma-separated. Allowed: customer. Nested paths include their parents.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[orders]",
+            "in": "query",
+            "description": "Only these fields of orders, comma-separated: reference, status, total_cents, currency, created_at, customer.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "reference",
+                  "status",
+                  "total_cents",
+                  "currency",
+                  "created_at",
+                  "customer"
+                ]
+              }
+            }
+          },
+          {
+            "name": "fields[customers]",
+            "in": "query",
+            "description": "Only these fields of customers, comma-separated: full_name, email, created_at, orders.",
+            "style": "form",
+            "explode": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "full_name",
+                  "email",
+                  "created_at",
+                  "orders"
+                ]
+              }
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrdersResource"
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1",
+                    "type": "orders",
+                    "attributes": {
+                      "reference": "ORD-XI4KYDCL",
+                      "status": "paid",
+                      "total_cents": 24481,
+                      "currency": "GBP",
+                      "created_at": "2026-01-01T12:00:00.000000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order}/cancel": {
+      "post": {
+        "operationId": "postV1OrdersOrderCancel",
+        "summary": "Cancel an order",
+        "description": "Only pending and paid orders can be cancelled; others get a 409 order_not_cancellable.\n\nRequires the `orders:write` scope: Change orders, such as cancelling them.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, such as a UUID, to retry the request safely.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The resource.",
+            "content": {
+              "application/vnd.api+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/OrdersResource"
+                    },
+                    "included": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/CustomersResource"
+                          },
+                          {
+                            "$ref": "#/components/schemas/OrdersResource"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "1",
+                    "type": "orders",
+                    "attributes": {
+                      "reference": "ORD-XI4KYDCL",
+                      "status": "paid",
+                      "total_cents": 24481,
+                      "currency": "GBP",
+                      "created_at": "2026-01-01T12:00:00.000000Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "orders:write"
+            ]
+          }
+        ],
+        "x-required-scopes": [
+          "orders:write"
+        ]
+      }
+    },
+    "/v1/orders/{order}/invoice": {
+      "get": {
+        "operationId": "orders.invoice",
+        "summary": "GET /v1/orders/{order}/invoice",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order}/receipt": {
+      "get": {
+        "operationId": "orders.receipt",
+        "summary": "GET /v1/orders/{order}/receipt",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/orders/{order}/resend-confirmation": {
+      "post": {
+        "operationId": "orders.resend-confirmation",
+        "summary": "Resend the confirmation email",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "order",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Api-Version",
+            "in": "header",
+            "description": "The API version. Without it, requests get the version the API key is pinned to, or the default version.",
+            "schema": {
+              "type": "string",
+              "example": "2026-11-30.atlas"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A unique value, such as a UUID, to retry the request safely.",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "format": "email",
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "email": "user@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "status",
+          "code",
+          "title"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The HTTP status code."
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "api_version_brownout",
+              "api_version_retired",
+              "bad_request",
+              "conflict",
+              "endpoint_unavailable_for_version",
+              "forbidden",
+              "http_error",
+              "idempotency_in_progress",
+              "idempotency_key_mismatch",
+              "insufficient_scope",
+              "invalid_api_version",
+              "invalid_fieldset",
+              "invalid_filter",
+              "invalid_idempotency_key",
+              "invalid_include",
+              "invalid_page",
+              "invalid_sort",
+              "method_not_allowed",
+              "not_found",
+              "order_not_cancellable",
+              "rate_limited",
+              "server_error",
+              "service_unavailable",
+              "unauthenticated",
+              "validation_failed"
+            ],
+            "description": "A stable, machine-readable error code.",
+            "x-enumDescriptions": {
+              "api_version_brownout": "410: The requested API version is deprecated and briefly unavailable, as a warning before its sunset.",
+              "api_version_retired": "410: The requested API version is retired. Upgrade to a supported version.",
+              "bad_request": "400: The request is malformed, such as a body that is not valid JSON.",
+              "conflict": "409: The request conflicts with the current state of the resource.",
+              "endpoint_unavailable_for_version": "410: The endpoint cannot serve the requested API version. Use a newer version for this endpoint.",
+              "forbidden": "403: The credentials are valid but do not allow this request.",
+              "http_error": "400: An HTTP error without a more specific code.",
+              "idempotency_in_progress": "409: A request with this Idempotency-Key is still running. Retry once it finishes.",
+              "idempotency_key_mismatch": "422: The Idempotency-Key was already used for a different request. Use a new key.",
+              "insufficient_scope": "403: The API key lacks a scope the endpoint requires. The error's meta lists the required scope.",
+              "invalid_api_version": "400: The Api-Version header is not a known, released version.",
+              "invalid_fieldset": "400: A fields parameter names a type or field the endpoint does not allow.",
+              "invalid_filter": "400: A filter names a field or operator the endpoint does not allow.",
+              "invalid_idempotency_key": "400: The Idempotency-Key header is empty or too long.",
+              "invalid_include": "400: The include parameter names a relationship the endpoint does not allow, or is nested too deeply.",
+              "invalid_page": "400: A page parameter is invalid, such as a page size over the maximum or an unknown cursor.",
+              "invalid_sort": "400: The sort parameter names a field the endpoint cannot sort by.",
+              "method_not_allowed": "405: The route does not accept this HTTP method.",
+              "not_found": "404: The resource or route does not exist, or is not visible to this client.",
+              "order_not_cancellable": "409: The order has shipped or was already cancelled, so it cannot be cancelled.",
+              "rate_limited": "429: Too many requests. Wait for the seconds in Retry-After before trying again.",
+              "server_error": "500: An unexpected server error. Retrying may succeed; quote the request ID when reporting it.",
+              "service_unavailable": "503: The API is temporarily unavailable, such as during maintenance. Retry later.",
+              "unauthenticated": "401: No credentials were sent, or they are invalid or revoked. Send a valid API key as a bearer token.",
+              "validation_failed": "422: The request body failed validation. Each error points at the field at fault."
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "pointer": {
+                "type": "string",
+                "description": "A JSON pointer to the request document member at fault."
+              },
+              "parameter": {
+                "type": "string",
+                "description": "The query parameter at fault."
+              },
+              "header": {
+                "type": "string",
+                "description": "The request header at fault."
+              }
+            }
+          },
+          "links": {
+            "type": "object"
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ErrorDocument": {
+        "type": "object",
+        "required": [
+          "errors"
+        ],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "CustomersResource": {
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "customers"
+          },
+          "id": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "full_name": {
+                "type": "string",
+                "description": "The customer's name as they gave it."
+              },
+              "email": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "relationships": {
+            "type": "object",
+            "properties": {
+              "orders": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "orders"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "description": "Orders the customer has placed, newest first."
+              }
+            }
+          },
+          "links": {
+            "type": "object"
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      },
+      "OrdersResource": {
+        "type": "object",
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "orders"
+          },
+          "id": {
+            "type": "string"
+          },
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "reference": {
+                "type": "string",
+                "description": "Shown to the customer on receipts and emails."
+              },
+              "status": {
+                "type": "string",
+                "description": "Where the order is in fulfilment.",
+                "enum": [
+                  "pending",
+                  "paid",
+                  "shipped",
+                  "cancelled"
+                ],
+                "x-enumDescriptions": {
+                  "pending": "Placed, awaiting payment",
+                  "paid": "Paid, not yet shipped",
+                  "shipped": "Handed to the courier",
+                  "cancelled": "Cancelled before shipping"
+                }
+              },
+              "total_cents": {
+                "type": "integer",
+                "description": "The order total in the smallest unit of the currency."
+              },
+              "currency": {
+                "type": "string",
+                "description": "An ISO 4217 currency code."
+              },
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "relationships": {
+            "type": "object",
+            "properties": {
+              "customer": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "type",
+                          "id"
+                        ],
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "const": "customers"
+                          },
+                          "id": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "description": "The customer who placed the order."
+              }
+            }
+          },
+          "links": {
+            "type": "object"
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "An error, in the JSON:API error format.",
+        "content": {
+          "application/vnd.api+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorDocument"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API key (`fs_live_…`) or a token from another configured guard.\n\nScopes:\n\n- `orders:write`: Change orders, such as cancelling them."
+      }
+    }
+  }
+}

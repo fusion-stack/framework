@@ -1,7 +1,7 @@
 {
   "name": "@fusion-stack/client",
   "version": "0.0.0",
-  "description": "Framework-agnostic TypeScript runtime and generator for Fusion Stack APIs.",
+  "description": "Framework-agnostic TypeScript runtime and client generator for Fusion Stack APIs.",
   "license": "MIT",
   "homepage": "https://fusion-stack.dev",
   "repository": {
@@ -11,6 +11,9 @@
   },
   "type": "module",
   "sideEffects": false,
+  "bin": {
+    "fusion-stack-client": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -20,12 +23,17 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "fixtures": "node --experimental-strip-types -e \"import('./src/generator.ts').then(async ({ generate }) => { const fs = await import('node:fs'); fs.writeFileSync('tests/fixtures/api.ts', generate(JSON.parse(fs.readFileSync('tests/fixtures/openapi.json', 'utf8')), { runtime: '../../src/index.js' })); })\""
   },
   "devDependencies": {
+    "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
