@@ -23,3 +23,4 @@ docs/.vitepress/dist/
 # The starter kit installed against this monorepo by bin/starter-install.
 /packages/starter/composer.dev.json
 /packages/starter/composer.dev.lock
+/packages/starter-nuxt/api

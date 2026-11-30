@@ -45,4 +45,11 @@ step "Install PHP 8.4 and Composer" install_php
 step "Configure PHP" configure_php
 step "Install Composer dependencies" composer install --no-interaction --no-progress
 step "Install npm dependencies" npm ci --no-audit --no-fund
+build_js() {
+  npm run build --workspace @fusion-stack/client --workspace @fusion-stack/nuxt
+  # npm ci skips the CLI's bin link while dist/ does not exist yet.
+  npm rebuild @fusion-stack/client
+}
+
+step "Build the JS packages" build_js
 step "Install the starter kit" bin/starter-install

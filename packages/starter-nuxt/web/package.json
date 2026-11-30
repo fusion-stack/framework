@@ -1,0 +1,22 @@
+{
+  "name": "@app/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@app/client": "*",
+    "@fusion-stack/client": "^0.1.0",
+    "@fusion-stack/nuxt": "^0.1.0",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.2.0"
+  }
+}

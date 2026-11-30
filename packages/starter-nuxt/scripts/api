@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Run after changing the API: checks every endpoint is described, writes api/openapi.json from the
+# Laravel app, and regenerates the typed client in packages/client from it. Commit all three, so
+# a pull request shows an API change and what it means for the frontend together.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+(cd api && composer api)
+npx fusion-stack-client generate api/openapi.json --out packages/client

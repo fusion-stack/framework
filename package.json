@@ -5,6 +5,8 @@
   "workspaces": [
     "packages/sdk-ts",
     "packages/nuxt",
+    "packages/starter-nuxt/packages/client",
+    "packages/starter-nuxt/web",
     "docs"
   ],
   "engines": {

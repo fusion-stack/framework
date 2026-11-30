@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v4
+        with:
+          working-directory: api
+      # Attributes in the OpenAPI document are typed from the database's columns.
+      - name: Prepare the API
+        working-directory: api
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force
+      - name: API style, static analysis and tests
+        working-directory: api
+        run: composer check
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # npm run api also fails when an endpoint has no description.
+      - name: OpenAPI document and client are up to date
+        run: |
+          npm run api
+          git diff --exit-code api/openapi.json packages/client || (echo "Run npm run api and commit the result." && exit 1)
+      - run: npm run typecheck
+      - run: npm run build

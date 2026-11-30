@@ -1,0 +1,12 @@
+{
+  "name": "@app/client",
+  "private": true,
+  "description": "The API's typed client, generated from api/openapi.json by npm run api. Do not edit index.ts.",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@fusion-stack/client": "^0.1.0"
+  }
+}

@@ -10,6 +10,8 @@ php artisan serve
 
 Then open http://localhost:8000/docs.
 
+For a Laravel API with a Nuxt frontend in one repository, use the [full stack starter](https://github.com/fusion-stack/starter-nuxt) instead: it creates this kit as its `api/`.
+
 The kit is thin. Everything it does comes from the `fusion-stack/laravel` package, which you update with Composer. The kit itself is only configuration and one example resource, Teams, for you to copy and then delete.
 
 ## Try it

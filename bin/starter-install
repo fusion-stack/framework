@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Installs the starter kit's dependencies in packages/starter against this monorepo's
-# unreleased packages. The kit's composer.json requires published versions, so this writes
+# unreleased packages, and links it as packages/starter-nuxt/api, where the full stack template
+# expects the API. The kit's composer.json requires published versions, so this writes
 # composer.dev.json (gitignored) with path repositories for packages/laravel and
 # packages/mcp, and installs from that. Extra arguments go to composer update.
 set -euo pipefail
 
-cd "$(dirname "$0")/../packages/starter"
+cd "$(dirname "$0")/../packages"
+ln -sfn ../starter starter-nuxt/api
+cd starter
 
 php -r '
 $composer = json_decode(file_get_contents("composer.json"), true);

@@ -55,6 +55,18 @@ jobs:
           php artisan migrate --force
           php artisan api:openapi --output=openapi.json
           git diff --exit-code openapi.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build --workspace @fusion-stack/client
+        working-directory: .
+      # The full stack template's client is generated from the kit, which is its api/.
+      - name: Full stack template's client is up to date
+        working-directory: .
+        run: |
+          node packages/sdk-ts/dist/cli.js generate packages/starter/openapi.json --out packages/starter-nuxt/packages/client
+          git diff --exit-code packages/starter-nuxt/packages/client
 
   js:
     name: JS packages and docs

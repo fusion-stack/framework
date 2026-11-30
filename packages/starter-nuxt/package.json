@@ -1,0 +1,19 @@
+{
+  "name": "my-app",
+  "private": true,
+  "description": "A Fusion Stack app: a Laravel API in api/, a Nuxt frontend in web/ and the generated typed client in packages/client/.",
+  "workspaces": [
+    "web",
+    "packages/client"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "scripts/setup",
+    "dev": "scripts/dev",
+    "api": "scripts/api",
+    "build": "npm run build --workspace web",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

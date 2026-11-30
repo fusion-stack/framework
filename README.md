@@ -9,6 +9,7 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | `packages/laravel` | `fusion-stack/laravel`, the core Composer package |
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
 | `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
+| `packages/starter-nuxt` | The full stack template: the starter kit as `api/`, a Nuxt app and the generated client |
 | `docs` | The fusion-stack.dev docs site (VitePress) |
 | `workbench` | Playground app for trying the package by hand |
 
@@ -46,7 +47,9 @@ bin/starter-install
 cd packages/starter && composer check && php artisan serve
 ```
 
-In an Amp orb, `amp orb services ensure` starts the playground, the starter kit and the docs site and prints their portal URLs.
+`bin/starter-install` also links the kit as the full stack template's `api/`; `npm run dev --workspace @app/web` then serves the template's Nuxt app against it, with `API_URL` set to the kit's URL.
+
+In an Amp orb, `amp orb services ensure` starts the playground, the starter kit and its Nuxt app, and the docs site, and prints their portal URLs.
 
 ## License
 

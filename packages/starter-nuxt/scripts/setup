@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Sets up a new app: creates the Laravel API in api/ from the Fusion Stack starter kit, installs
+# the npm workspaces and generates the typed client. Safe to run again.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ ! -e api ]]; then
+  composer create-project fusion-stack/starter api --no-interaction
+  # This repository's workflow (.github/workflows/ci.yml) checks the API and the web app together.
+  rm -rf api/.github
+fi
+
+npm install
+scripts/api
+# Generates web/.nuxt, for your editor's types.
+npm exec --workspace @app/web -- nuxt prepare
