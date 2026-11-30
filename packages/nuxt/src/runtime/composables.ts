@@ -12,13 +12,17 @@ export function useApi(): Client {
  * every request, from the server and the browser.
  */
 export function useApiToken(): CookieRef<string | null | undefined> {
-  const { tokenCookie } = useRuntimeConfig().public['fusionStack'] as { tokenCookie: string | null };
+  const { tokenCookie, embeddable } = useRuntimeConfig().public['fusionStack'] as { tokenCookie: string | null; embeddable: boolean };
 
   if (tokenCookie === null) {
     throw new Error('Token handling is off: set fusionStack.tokenCookie in nuxt.config to use useApiToken().');
   }
 
-  return useCookie<string | null | undefined>(tokenCookie, { sameSite: 'lax', secure: !import.meta.dev });
+  return useCookie<string | null | undefined>(tokenCookie, embeddable
+    // Browsers only keep cookies in a cross-site iframe when they are SameSite=None, which needs
+    // Secure; Partitioned keeps them when third-party cookies are blocked.
+    ? { sameSite: 'none', secure: true, partitioned: true }
+    : { sameSite: 'lax', secure: !import.meta.dev });
 }
 
 /**

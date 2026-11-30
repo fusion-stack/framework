@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { $fetch, setup } from '@nuxt/test-utils/e2e';
+import { $fetch, fetch, setup } from '@nuxt/test-utils/e2e';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // A stand-in for a Fusion Stack API that records what the Nuxt server sends it.
@@ -63,6 +63,12 @@ describe('server-side rendering', () => {
     await $fetch('/', { headers: { Cookie: 'other=1; fusion_stack_token=fs_test_abc', 'X-Request-Id': 'req_page' } });
 
     expect(requests[0]!.headers).toMatchObject({ authorization: 'Bearer fs_test_abc', 'x-request-id': 'req_page' });
+  });
+
+  it('sets the token cookie SameSite=Lax by default', async () => {
+    const response = await fetch('/sign-in');
+
+    expect(response.headers.get('set-cookie')?.split('; ').sort()).toEqual(['Path=/', 'SameSite=Lax', 'Secure', 'fusion_stack_token=fs_test_new']);
   });
 
   it('keeps each visitor\'s token to their own request', async () => {

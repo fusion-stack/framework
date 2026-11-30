@@ -18,6 +18,13 @@ export interface ModuleOptions {
   tokenCookie: string | null;
   /** Keep GET responses with an ETag in memory in the browser and revalidate them. */
   etagCache: boolean;
+  /**
+   * Set when the app is shown in an iframe on another site, such as a preview tool. Browsers drop
+   * the default `SameSite=Lax` token cookie there, so signing in would not stick; this sets it
+   * `SameSite=None; Secure; Partitioned`, kept apart for each site that embeds the app. Leave it
+   * off for an app people open directly. `NUXT_PUBLIC_FUSION_STACK_EMBEDDABLE=true` turns it on.
+   */
+  embeddable: boolean;
 }
 
 export interface PublicRuntimeConfig {
@@ -26,7 +33,7 @@ export interface PublicRuntimeConfig {
 
 export default defineNuxtModule<ModuleOptions>({
   meta: { name: '@fusion-stack/nuxt', configKey: 'fusionStack', compatibility: { nuxt: '>=4.0.0' } },
-  defaults: { baseUrl: '', serverBaseUrl: '', version: '', tokenCookie: 'fusion_stack_token', etagCache: true },
+  defaults: { baseUrl: '', serverBaseUrl: '', version: '', tokenCookie: 'fusion_stack_token', etagCache: true, embeddable: false },
   setup(options, nuxt) {
     const { resolve } = createResolver(import.meta.url);
     const { serverBaseUrl, ...shared } = options;

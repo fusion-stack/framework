@@ -15,7 +15,7 @@ services:
     # The @fusion-stack/nuxt playground app, calling the playground API (SSR direct, browser via a Nitro proxy).
     command: >-
       npm run build --workspace @fusion-stack/client &&
-      npx nuxt dev playground --host 0.0.0.0 --port "$PORT"
+      NUXT_PUBLIC_FUSION_STACK_EMBEDDABLE=true npx nuxt dev playground --host 0.0.0.0 --port "$PORT"
     cwd: packages/nuxt
     port: 3000
     portal:
@@ -38,9 +38,11 @@ services:
       description: The API-only starter kit's API reference. Sign in with POST /v1/tokens as test@example.com / password.
   starter-web:
     # The full stack starter's Nuxt app (packages/starter-nuxt/web), calling the starter service.
+    # Both Nuxt apps are embeddable: Amp shows portals in an iframe, where the default
+    # SameSite=Lax token cookie would be dropped and signing in would not stick.
     command: >-
       (cd ../../.. && npm run build --workspace @fusion-stack/client --workspace @fusion-stack/nuxt) &&
-      API_URL=http://localhost:8001 npx nuxt dev --host 0.0.0.0 --port "$PORT"
+      API_URL=http://localhost:8001 NUXT_PUBLIC_FUSION_STACK_EMBEDDABLE=true npx nuxt dev --host 0.0.0.0 --port "$PORT"
     cwd: packages/starter-nuxt/web
     port: 3001
     portal:
