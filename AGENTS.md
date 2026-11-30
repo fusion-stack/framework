@@ -15,7 +15,7 @@ Run from the repository root.
 
 - `composer test` runs Pest; `composer analyse` runs PHPStan (level max); `composer lint` checks Pint style and `composer format` fixes it. `composer check` runs all three.
 - `composer build` recreates and seeds the playground SQLite database; `composer serve` builds and serves it.
-- `vendor/bin/testbench <command>` runs artisan commands against the playground app, e.g. `vendor/bin/testbench route:list`.
+- `vendor/bin/testbench <command>` runs artisan commands against the playground app, e.g. `vendor/bin/testbench route:list` or `vendor/bin/testbench api:version:list`. The playground sets its versions in `WorkbenchServiceProvider`, not a config file, so `api:version:make` and `api:version:release` (which edit `config/api.php`) are exercised by tests instead.
 - `npm run typecheck`, `npm test` and `npm run build` cover the JS workspaces.
 
 ## Conventions
