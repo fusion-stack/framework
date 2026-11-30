@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\Database\Seeders;
 
+use FusionStack\Laravel\Auth\ApiKey;
 use Illuminate\Database\Seeder;
 use Workbench\App\Models\Customer;
 use Workbench\App\Models\Order;
@@ -20,5 +21,16 @@ final class DatabaseSeeder extends Seeder
         // Fixed states for the request console's cancel examples.
         Order::query()->whereKey(1)->update(['status' => 'shipped']);
         Order::query()->whereKey(2)->update(['status' => 'pending']);
+
+        // Keys with fixed values for the request console. Real keys come from ApiKey::issue().
+        foreach ([
+            'fs_test_playground_read' => ['Read only', ['orders:read', 'customers:read'], '2026-11-30.atlas'],
+            'fs_test_playground_write' => ['Read and write', ['orders:*', 'customers:*'], '2026-11-30.atlas'],
+            'fs_test_playground_pinned' => ['Pinned to 2026-06-01', ['*'], '2026-06-01'],
+        ] as $plain => [$name, $scopes, $version]) {
+            (new ApiKey(['name' => $name, 'prefix' => ApiKey::TEST_PREFIX, 'hint' => substr($plain, -4), 'scopes' => $scopes, 'version' => $version]))
+                ->forceFill(['token_hash' => hash('sha256', $plain)])
+                ->save();
+        }
     }
 }

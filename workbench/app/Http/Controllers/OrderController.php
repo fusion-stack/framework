@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\App\Http\Controllers;
 
+use FusionStack\Laravel\Auth\RequiresScope;
 use FusionStack\Laravel\Errors\ApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -45,6 +46,7 @@ final class OrderController
         return new OrderResource($order);
     }
 
+    #[RequiresScope('orders:write', 'Change orders, such as cancelling them.')]
     public function cancel(Order $order): OrderResource
     {
         if (! in_array($order->status, ['pending', 'paid'], true)) {
