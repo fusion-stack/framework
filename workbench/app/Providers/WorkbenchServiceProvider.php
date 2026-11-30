@@ -39,7 +39,10 @@ final class WorkbenchServiceProvider extends ServiceProvider
                 ],
             ],
             'retired' => ['2025-12-01'],
+            // Deprecation headers on every 2026-06-01 response, including requests without a header.
+            'deprecated' => ['2026-06-01' => ['sunset' => '2027-06-01']],
             'upgrade_guide_url' => 'https://fusion-stack.dev/upgrading',
+            'changelog_url' => 'https://fusion-stack.dev/changelog',
         ]]);
 
         // A tiny tier so the console can reach a 429 in a few clicks.

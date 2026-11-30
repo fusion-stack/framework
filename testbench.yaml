@@ -16,6 +16,8 @@ env:
   - APP_DEBUG=true
   - DB_CONNECTION=sqlite
   - CACHE_STORE=file
+  # Queued jobs, such as version usage records, run straight away without a worker.
+  - QUEUE_CONNECTION=sync
 
 workbench:
   start: /
@@ -29,6 +31,7 @@ workbench:
     views: false
   build:
     - create-sqlite-db
+    - cache-clear
     - db-wipe
     - migrate-fresh:
         --seeder: Workbench\Database\Seeders\DatabaseSeeder
