@@ -6,6 +6,7 @@ namespace Workbench\App\Http\Controllers;
 
 use FusionStack\Laravel\Auth\RequiresScope;
 use FusionStack\Laravel\Caching\CacheControl;
+use FusionStack\Laravel\Caching\CacheResponse;
 use FusionStack\Laravel\Errors\ApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -17,12 +18,15 @@ use Workbench\App\Models\Order;
 
 final class OrderController
 {
+    // Orders include their customer, so customer changes flush these too.
+    #[CacheResponse(ttl: 60, tags: ['orders', 'customers'])]
     public function index(OrderQuery $query): AnonymousResourceCollection
     {
         return OrderResource::collection($query->paginate());
     }
 
     #[CacheControl(maxAge: 30, private: true)]
+    #[CacheResponse(ttl: 60, tags: ['orders:{order}', 'customers'])]
     public function show(OrderQuery $query, string $order): OrderResource
     {
         return new OrderResource($query->find($order));

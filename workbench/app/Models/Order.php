@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\App\Models;
 
+use FusionStack\Laravel\Caching\FlushesResponseCache;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +20,8 @@ use Workbench\Database\Factories\OrderFactory;
  */
 final class Order extends Model
 {
+    use FlushesResponseCache;
+
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
 
