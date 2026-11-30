@@ -10,6 +10,13 @@ if [[ ! -e api ]]; then
   rm -rf api/.github
 fi
 
+# The kit's installer asks about MCP and webhooks. It removes itself once answered, so this only
+# runs when create-project could not ask. (In the Fusion Stack monorepo, api/ is a link to the
+# kit itself, which the installer must not edit.)
+if [[ ! -L api && -f api/app/Console/Commands/StarterInstallCommand.php ]]; then
+  (cd api && php artisan starter:install)
+fi
+
 npm install
 scripts/api
 # Generates web/.nuxt, for your editor's types.

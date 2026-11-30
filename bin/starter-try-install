@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Creates a throwaway copy of the starter kit, as composer create-project would, runs
+# starter:install with the given options (such as --mcp --webhooks) and checks the result: the
+# installer is gone, and Pint, PHPStan and the tests pass. Prints the copy's path.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+dir="$(mktemp -d)/my-api"
+mkdir -p "$dir"
+
+# The files a release contains: tracked ones, and new ones not yet committed.
+(cd "$root/packages/starter" && { git ls-files -co --exclude-standard; echo .env.example; } | sort -u | tar -cf - -T -) | tar -xf - -C "$dir"
+
+STARTER_DIR="$dir" "$root/bin/starter-install" --quiet
+cd "$dir"
+php artisan migrate --seed --force --quiet
+
+# composer require inside the installer uses the same path repositories.
+COMPOSER=composer.dev.json php artisan starter:install --no-interaction "$@"
+
+for leftover in app/Console/Commands/StarterInstallCommand.php stubs; do
+  if [[ -e "$leftover" ]]; then
+    echo "starter:install left $leftover behind" >&2
+    exit 1
+  fi
+done
+if grep -q 'starter:install' composer.json; then
+  echo "starter:install is still in composer.json" >&2
+  exit 1
+fi
+
+# Each option brings tests that prove its wiring, so they must be there to run.
+for option in "$@"; do
+  case "$option" in
+    --mcp) expected=tests/Feature/McpTest.php ;;
+    --webhooks) expected=tests/Feature/WebhookTest.php ;;
+    *) continue ;;
+  esac
+  if [[ ! -f "$expected" ]]; then
+    echo "starter:install $option did not add $expected" >&2
+    exit 1
+  fi
+done
+
+COMPOSER=composer.dev.json composer check
+echo "$dir"

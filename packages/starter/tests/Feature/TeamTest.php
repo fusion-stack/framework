@@ -3,12 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\Team;
-use FusionStack\Laravel\Auth\ApiKey;
-
-function apiKey(string ...$scopes): string
-{
-    return ApiKey::issue('Test', array_values($scopes))[1];
-}
 
 it('lists teams for a key with teams:read', function (): void {
     Team::factory()->createMany([['name' => 'Beta', 'plan' => 'pro'], ['name' => 'Alpha', 'plan' => 'pro'], ['name' => 'Gamma', 'plan' => 'free']]);

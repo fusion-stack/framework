@@ -4,19 +4,27 @@
 # expects the API. The kit's composer.json requires published versions, so this writes
 # composer.dev.json (gitignored) with path repositories for packages/laravel and
 # packages/mcp, and installs from that. Extra arguments go to composer update.
+#
+# STARTER_DIR=/tmp/kit installs a copy of the kit there instead, such as to try starter:install,
+# which edits the kit and deletes itself.
 set -euo pipefail
 
-cd "$(dirname "$0")/../packages"
-ln -sfn ../starter starter-nuxt/api
-cd starter
+packages="$(cd "$(dirname "$0")/../packages" && pwd)"
 
-php -r '
+if [[ -n "${STARTER_DIR:-}" ]]; then
+  cd "$STARTER_DIR"
+else
+  ln -sfn ../starter "$packages/starter-nuxt/api"
+  cd "$packages/starter"
+fi
+
+PACKAGES="$packages" php -r '
 $composer = json_decode(file_get_contents("composer.json"), true);
 $composer["repositories"] = [];
 foreach (["laravel", "mcp"] as $package) {
     $composer["repositories"][] = [
         "type" => "path",
-        "url" => "../{$package}",
+        "url" => getenv("PACKAGES")."/{$package}",
         // A version the kit'"'"'s constraints accept, as the packages are not tagged here.
         "options" => ["symlink" => true, "versions" => ["fusion-stack/{$package}" => "0.1.999"]],
     ];

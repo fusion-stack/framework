@@ -55,6 +55,10 @@ jobs:
           php artisan migrate --force
           php artisan api:openapi --output=openapi.json
           git diff --exit-code openapi.json
+      # starter:install edits the kit and deletes itself, so it runs on a copy.
+      - name: Installer with MCP and webhooks
+        working-directory: .
+        run: bin/starter-try-install --mcp --webhooks
       - uses: actions/setup-node@v7
         with:
           node-version: 24
