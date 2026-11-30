@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
+use FusionStack\Laravel\OpenApi\Generator;
+use FusionStack\Laravel\Versioning\ApiVersion;
+use FusionStack\Laravel\Versioning\VersionRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
@@ -26,6 +29,16 @@ use Workbench\App\Models\Order;
 
 // Request console for sending requests to this API from a browser.
 Route::get('/', fn () => response()->file(dirname(__DIR__).'/resources/console.html'));
+
+// The OpenAPI document, as `php artisan api:openapi` generates it. ?version=2026-06-01 for an older version.
+Route::get('openapi.json', function (Request $request, Generator $generator, VersionRegistry $versions) {
+    $requested = ApiVersion::parse($request->string('version', (string) $versions->latest)->toString());
+    $version = $requested === null ? null : $versions->find($requested);
+
+    return $version === null
+        ? response()->json(['message' => 'Unknown version. Run api:version:list to see the versions.'], 404)
+        : response()->json($generator->generate($version), options: JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+});
 
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index'])->middleware('cache-control:private,max-age=10');

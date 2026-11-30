@@ -8,11 +8,12 @@ use FusionStack\Laravel\Auth\RequiresScope;
 use FusionStack\Laravel\Caching\CacheControl;
 use FusionStack\Laravel\Caching\CacheResponse;
 use FusionStack\Laravel\Errors\ApiException;
-use Illuminate\Http\Request;
+use FusionStack\Laravel\OpenApi\Endpoint;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 use Workbench\App\ErrorCode;
 use Workbench\App\Http\Queries\OrderQuery;
+use Workbench\App\Http\Requests\StoreOrderRequest;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Order;
 
@@ -20,6 +21,7 @@ final class OrderController
 {
     // Orders include their customer, so customer changes flush these too.
     #[CacheResponse(ttl: 60, tags: ['orders', 'customers'])]
+    #[Endpoint('List orders', 'Orders, newest first. Filter by status, total or reference, and include each customer.')]
     public function index(OrderQuery $query): AnonymousResourceCollection
     {
         return OrderResource::collection($query->paginate());
@@ -27,20 +29,15 @@ final class OrderController
 
     #[CacheControl(maxAge: 30, private: true)]
     #[CacheResponse(ttl: 60, tags: ['orders:{order}', 'customers'])]
+    #[Endpoint('Get an order')]
     public function show(OrderQuery $query, string $order): OrderResource
     {
         return new OrderResource($query->find($order));
     }
 
-    public function store(Request $request): OrderResource
+    #[Endpoint('Create an order', 'Creates a pending order for a customer.')]
+    public function store(StoreOrderRequest $request): OrderResource
     {
-        $request->validate([
-            'data.type' => ['required', 'in:orders'],
-            'data.attributes.total_cents' => ['required', 'integer', 'min:0'],
-            'data.attributes.currency' => ['required', 'string', 'size:3'],
-            'data.relationships.customer.data.id' => ['required', 'exists:customers,id'],
-        ]);
-
         $order = Order::query()->create([
             'customer_id' => $request->integer('data.relationships.customer.data.id'),
             'reference' => 'ORD-'.Str::upper(Str::random(8)),
@@ -53,6 +50,7 @@ final class OrderController
     }
 
     #[RequiresScope('orders:write', 'Change orders, such as cancelling them.')]
+    #[Endpoint('Cancel an order', 'Only pending and paid orders can be cancelled; others get a 409 order_not_cancellable.')]
     public function cancel(Order $order): OrderResource
     {
         if (! in_array($order->status, ['pending', 'paid'], true)) {

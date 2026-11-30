@@ -6,6 +6,7 @@ namespace Workbench\App\Providers;
 
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
+use Workbench\App\ErrorCode;
 use Workbench\App\Versioning\AddCustomerOrdersEndpoint;
 use Workbench\App\Versioning\FreezeOrderInvoiceForOlderVersions;
 use Workbench\App\Versioning\RemoveOrderSummaryEndpoint;
@@ -47,5 +48,6 @@ final class WorkbenchServiceProvider extends ServiceProvider
 
         // A tiny tier so the console can reach a 429 in a few clicks.
         config(['api.rate_limit.tiers.sandbox' => ['limit' => 3, 'per_seconds' => 60]]);
+        config(['api.openapi.error_codes' => [ErrorCode::class]]);
     }
 }
