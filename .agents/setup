@@ -32,6 +32,16 @@ install_php() {
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
 }
 
+configure_php() {
+  # Match production: don't advertise the PHP version in an X-Powered-By header.
+  local ini
+  ini="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')/99-fusion-stack.ini"
+  if [[ "$(cat "$ini" 2>/dev/null)" != "expose_php = Off" ]]; then
+    echo "expose_php = Off" | sudo tee "$ini" >/dev/null
+  fi
+}
+
 step "Install PHP 8.4 and Composer" install_php
+step "Configure PHP" configure_php
 step "Install Composer dependencies" composer install --no-interaction --no-progress
 step "Install npm dependencies" npm ci --no-audit --no-fund
