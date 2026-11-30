@@ -9,7 +9,11 @@ use FusionStack\Laravel\OpenApi\Endpoint;
 use FusionStack\Laravel\OpenApi\Generator;
 use FusionStack\Laravel\Versioning\ApiVersion;
 use FusionStack\Laravel\Versioning\VersionRegistry;
+use FusionStack\Laravel\Webhooks\Signer;
+use FusionStack\Laravel\Webhooks\WebhookDelivery;
+use FusionStack\Laravel\Webhooks\WebhookEndpoint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
 use Workbench\App\Http\Controllers\OrderController;
@@ -44,6 +48,27 @@ Route::get('openapi.json', function (Request $request, Generator $generator, Ver
 
 // The changelog, as `php artisan api:changelog` generates it.
 Route::get('changelog.md', fn (Changelog $changelog) => response($changelog->markdown(), headers: ['Content-Type' => 'text/markdown; charset=utf-8']));
+
+// A webhook receiver, as an app consuming this API would write one: it checks the signature
+// with the endpoint's secret and keeps the last 20 events it accepted.
+Route::post('webhooks/receiver/{endpoint}', function (Request $request, WebhookEndpoint $endpoint) {
+    if (! Signer::verify($request->getContent(), $request->header(Signer::HEADER), $endpoint->secret)) {
+        return response()->json(['message' => 'Invalid signature.'], 400);
+    }
+
+    $received = Cache::get('playground.webhooks', []);
+    array_unshift($received, ['endpoint' => $endpoint->id, 'webhook_id' => $request->header('Webhook-Id'), 'body' => $request->json()->all()]);
+    Cache::forever('playground.webhooks', array_slice($received, 0, 20));
+
+    return response()->noContent();
+});
+
+// The webhook endpoints, their latest deliveries, and what the receiver accepted.
+Route::get('webhooks', fn () => response()->json([
+    'endpoints' => WebhookEndpoint::query()->get(),
+    'deliveries' => WebhookDelivery::query()->latest('id')->limit(10)->get()->makeHidden('payload'),
+    'received' => Cache::get('playground.webhooks', []),
+], options: JSON_UNESCAPED_SLASHES));
 
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index'])->middleware('cache-control:private,max-age=10');

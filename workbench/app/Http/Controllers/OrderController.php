@@ -16,6 +16,8 @@ use Workbench\App\Http\Queries\OrderQuery;
 use Workbench\App\Http\Requests\StoreOrderRequest;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Order;
+use Workbench\App\Webhooks\OrderCancelled;
+use Workbench\App\Webhooks\OrderCreated;
 
 final class OrderController
 {
@@ -45,6 +47,7 @@ final class OrderController
             'total_cents' => $request->integer('data.attributes.total_cents'),
             'currency' => $request->string('data.attributes.currency')->upper()->toString(),
         ]);
+        OrderCreated::dispatch($order);
 
         return new OrderResource($order);
     }
@@ -58,6 +61,7 @@ final class OrderController
         }
 
         $order->update(['status' => 'cancelled']);
+        OrderCancelled::dispatch($order);
 
         return new OrderResource($order);
     }

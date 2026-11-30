@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\Database\Seeders;
 
 use FusionStack\Laravel\Auth\ApiKey;
+use FusionStack\Laravel\Webhooks\WebhookEndpoint;
 use Illuminate\Database\Seeder;
 use Workbench\App\Models\Customer;
 use Workbench\App\Models\Order;
@@ -33,5 +34,10 @@ final class DatabaseSeeder extends Seeder
                 ->forceFill(['token_hash' => hash('sha256', $plain)])
                 ->save();
         }
+
+        // Endpoints on the playground's own receiver (routes/api.php), which checks signatures.
+        // The queue is sync, so creating or cancelling an order delivers straight away.
+        WebhookEndpoint::register('http://127.0.0.1:8000/webhooks/receiver/1', ['order.*'], attributes: ['description' => 'Latest version, every order event']);
+        WebhookEndpoint::register('http://127.0.0.1:8000/webhooks/receiver/2', ['order.cancelled'], '2026-06-01', ['description' => 'Pinned to 2026-06-01, cancellations only']);
     }
 }
