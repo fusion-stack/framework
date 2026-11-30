@@ -588,7 +588,7 @@
             "dist": {
                 "type": "path",
                 "url": "packages/laravel",
-                "reference": "1a7a51bb0e6a924ee5e60f5ab4dd5a44ecf33e66"
+                "reference": "5a76b88ce4b7049a07305fd80561c09bec43cd74"
             },
             "require": {
                 "illuminate/auth": "^13.0",
@@ -597,6 +597,7 @@
                 "illuminate/database": "^13.0",
                 "illuminate/http": "^13.0",
                 "illuminate/support": "^13.0",
+                "league/commonmark": "^2.7",
                 "php": "^8.4"
             },
             "type": "library",
