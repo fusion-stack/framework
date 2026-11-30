@@ -1,0 +1,1081 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "My API",
+        "version": "1.0.0"
+    },
+    "servers": [
+        {
+            "url": "http://localhost:8000"
+        }
+    ],
+    "paths": {
+        "/v1/teams": {
+            "get": {
+                "operationId": "teams.index",
+                "summary": "List teams",
+                "description": "Teams, newest first. Filter by plan or creation date, and sort by name.\n\nRequires the `teams:read` scope: Read teams.",
+                "tags": [
+                    "teams"
+                ],
+                "parameters": [
+                    {
+                        "name": "fields[teams]",
+                        "in": "query",
+                        "description": "Only these fields of teams, comma-separated: name, plan, created_at, updated_at.",
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "name",
+                                    "plan",
+                                    "created_at",
+                                    "updated_at"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "filter[plan]",
+                        "in": "query",
+                        "description": "Only results whose plan matches. free, pro or enterprise.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "filter[plan][in]",
+                        "in": "query",
+                        "description": "Only results whose plan is one of these comma-separated values. free, pro or enterprise.",
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "name": "filter[created_at][gte]",
+                        "in": "query",
+                        "description": "Only results whose created_at is gte the value. An ISO 8601 date or time, such as 2027-01-15.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "filter[created_at][lte]",
+                        "in": "query",
+                        "description": "Only results whose created_at is lte the value. An ISO 8601 date or time, such as 2027-01-15.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "sort",
+                        "in": "query",
+                        "description": "Comma-separated fields, `-` for descending. Allowed: name, created_at. Defaults to by -created_at.",
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "name",
+                                    "created_at",
+                                    "-name",
+                                    "-created_at"
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "name": "page[size]",
+                        "in": "query",
+                        "description": "Results per page.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100,
+                            "default": 25
+                        }
+                    },
+                    {
+                        "name": "page[after]",
+                        "in": "query",
+                        "description": "A cursor from `links.next`.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "page[before]",
+                        "in": "query",
+                        "description": "A cursor from `links.prev`.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "A page of resources.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TeamsResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "uri"
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "uri"
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "uri"
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "format": "uri"
+                                                }
+                                            }
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "page": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "size": {
+                                                            "type": "integer"
+                                                        },
+                                                        "number": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "data": [
+                                        {
+                                            "id": "1",
+                                            "type": "teams",
+                                            "attributes": {
+                                                "name": "Boyle-Schuster",
+                                                "plan": "pro",
+                                                "created_at": "2026-01-01T12:00:00.000000Z",
+                                                "updated_at": "2026-01-01T12:00:00.000000Z"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": [
+                            "teams:read"
+                        ]
+                    }
+                ],
+                "x-required-scopes": [
+                    "teams:read"
+                ]
+            },
+            "post": {
+                "operationId": "teams.store",
+                "summary": "Create a team",
+                "description": "Send an Idempotency-Key header to retry safely.\n\nRequires the `teams:write` scope: Create, change and delete teams.",
+                "tags": [
+                    "teams"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "A unique value, such as a UUID, to retry the request safely.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/vnd.api+json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "data": {
+                                        "type": "object",
+                                        "properties": {
+                                            "type": {
+                                                "enum": [
+                                                    "teams"
+                                                ]
+                                            },
+                                            "attributes": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": {
+                                                        "maxLength": 255,
+                                                        "type": "string",
+                                                        "description": "The team's display name.",
+                                                        "examples": [
+                                                            "Acme Ltd"
+                                                        ]
+                                                    },
+                                                    "plan": {
+                                                        "enum": [
+                                                            "free",
+                                                            "pro",
+                                                            "enterprise"
+                                                        ],
+                                                        "description": "The subscription plan. Defaults to free."
+                                                    }
+                                                },
+                                                "required": [
+                                                    "name"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "type",
+                                            "attributes"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "data"
+                                ]
+                            },
+                            "example": {
+                                "data": {
+                                    "type": "teams",
+                                    "attributes": {
+                                        "name": "Acme Ltd",
+                                        "plan": "pro"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The resource.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TeamsResource"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": "1",
+                                        "type": "teams",
+                                        "attributes": {
+                                            "name": "Boyle-Schuster",
+                                            "plan": "pro",
+                                            "created_at": "2026-01-01T12:00:00.000000Z",
+                                            "updated_at": "2026-01-01T12:00:00.000000Z"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": [
+                            "teams:write"
+                        ]
+                    }
+                ],
+                "x-required-scopes": [
+                    "teams:write"
+                ]
+            }
+        },
+        "/v1/teams/{team}": {
+            "get": {
+                "operationId": "teams.show",
+                "summary": "Get a team",
+                "description": "Requires the `teams:read` scope.",
+                "tags": [
+                    "teams"
+                ],
+                "parameters": [
+                    {
+                        "name": "team",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "fields[teams]",
+                        "in": "query",
+                        "description": "Only these fields of teams, comma-separated: name, plan, created_at, updated_at.",
+                        "style": "form",
+                        "explode": false,
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "type": "string",
+                                "enum": [
+                                    "name",
+                                    "plan",
+                                    "created_at",
+                                    "updated_at"
+                                ]
+                            }
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The resource.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TeamsResource"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": "1",
+                                        "type": "teams",
+                                        "attributes": {
+                                            "name": "Boyle-Schuster",
+                                            "plan": "pro",
+                                            "created_at": "2026-01-01T12:00:00.000000Z",
+                                            "updated_at": "2026-01-01T12:00:00.000000Z"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": [
+                            "teams:read"
+                        ]
+                    }
+                ],
+                "x-required-scopes": [
+                    "teams:read"
+                ]
+            },
+            "delete": {
+                "operationId": "teams.destroy",
+                "summary": "Delete a team",
+                "description": "Requires the `teams:write` scope.",
+                "tags": [
+                    "teams"
+                ],
+                "parameters": [
+                    {
+                        "name": "team",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "A unique value, such as a UUID, to retry the request safely.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": [
+                            "teams:write"
+                        ]
+                    }
+                ],
+                "x-required-scopes": [
+                    "teams:write"
+                ]
+            },
+            "patch": {
+                "operationId": "teams.update",
+                "summary": "Update a team",
+                "description": "Changes only the attributes sent.\n\nRequires the `teams:write` scope.",
+                "tags": [
+                    "teams"
+                ],
+                "parameters": [
+                    {
+                        "name": "team",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "A unique value, such as a UUID, to retry the request safely.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/vnd.api+json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "data": {
+                                        "type": "object",
+                                        "properties": {
+                                            "type": {
+                                                "enum": [
+                                                    "teams"
+                                                ]
+                                            },
+                                            "attributes": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": {
+                                                        "maxLength": 255,
+                                                        "type": "string",
+                                                        "description": "The team's display name."
+                                                    },
+                                                    "plan": {
+                                                        "enum": [
+                                                            "free",
+                                                            "pro",
+                                                            "enterprise"
+                                                        ],
+                                                        "description": "The subscription plan."
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "type"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "data"
+                                ]
+                            },
+                            "example": {
+                                "data": {
+                                    "type": "teams",
+                                    "attributes": {
+                                        "name": "Boyle-Schuster",
+                                        "plan": "pro"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The resource.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TeamsResource"
+                                        }
+                                    }
+                                },
+                                "example": {
+                                    "data": {
+                                        "id": "1",
+                                        "type": "teams",
+                                        "attributes": {
+                                            "name": "Boyle-Schuster",
+                                            "plan": "pro",
+                                            "created_at": "2026-01-01T12:00:00.000000Z",
+                                            "updated_at": "2026-01-01T12:00:00.000000Z"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": [
+                            "teams:write"
+                        ]
+                    }
+                ],
+                "x-required-scopes": [
+                    "teams:write"
+                ]
+            }
+        },
+        "/v1/tokens": {
+            "post": {
+                "operationId": "tokens.store",
+                "summary": "Create a token",
+                "description": "Signs in with a user's email and password, and returns a token for their requests.",
+                "tags": [
+                    "tokens"
+                ],
+                "parameters": [
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "description": "A unique value, such as a UUID, to retry the request safely.",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 255
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/vnd.api+json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "data": {
+                                        "type": "object",
+                                        "properties": {
+                                            "type": {
+                                                "enum": [
+                                                    "tokens"
+                                                ]
+                                            },
+                                            "attributes": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "email": {
+                                                        "format": "email",
+                                                        "type": "string",
+                                                        "description": "The user's email address.",
+                                                        "examples": [
+                                                            "test@example.com"
+                                                        ]
+                                                    },
+                                                    "password": {
+                                                        "type": "string",
+                                                        "description": "The user's password.",
+                                                        "examples": [
+                                                            "password"
+                                                        ]
+                                                    },
+                                                    "name": {
+                                                        "maxLength": 255,
+                                                        "type": "string",
+                                                        "description": "What the token is for, such as the device it is used on.",
+                                                        "examples": [
+                                                            "iPhone"
+                                                        ]
+                                                    },
+                                                    "scopes": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        },
+                                                        "description": "The scopes to grant, such as teams:read. Defaults to every scope.",
+                                                        "examples": [
+                                                            [
+                                                                "teams:read"
+                                                            ]
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "email",
+                                                    "password",
+                                                    "name"
+                                                ]
+                                            }
+                                        },
+                                        "required": [
+                                            "type",
+                                            "attributes"
+                                        ]
+                                    }
+                                },
+                                "required": [
+                                    "data"
+                                ]
+                            },
+                            "example": {
+                                "data": {
+                                    "type": "tokens",
+                                    "attributes": {
+                                        "email": "test@example.com",
+                                        "password": "password",
+                                        "name": "iPhone"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The resource.",
+                        "content": {
+                            "application/vnd.api+json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TokensResource"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/Error"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/Error"
+                    }
+                },
+                "security": [
+                    {},
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "Error": {
+                "type": "object",
+                "required": [
+                    "status",
+                    "code",
+                    "title"
+                ],
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "description": "The HTTP status code."
+                    },
+                    "code": {
+                        "type": "string",
+                        "enum": [
+                            "api_version_brownout",
+                            "api_version_retired",
+                            "bad_request",
+                            "conflict",
+                            "endpoint_unavailable_for_version",
+                            "forbidden",
+                            "http_error",
+                            "idempotency_in_progress",
+                            "idempotency_key_mismatch",
+                            "insufficient_scope",
+                            "invalid_api_version",
+                            "invalid_credentials",
+                            "invalid_fieldset",
+                            "invalid_filter",
+                            "invalid_idempotency_key",
+                            "invalid_include",
+                            "invalid_page",
+                            "invalid_sort",
+                            "method_not_allowed",
+                            "not_found",
+                            "rate_limited",
+                            "server_error",
+                            "service_unavailable",
+                            "unauthenticated",
+                            "validation_failed"
+                        ],
+                        "description": "A stable, machine-readable error code.",
+                        "x-enumDescriptions": {
+                            "api_version_brownout": "410: The requested API version is deprecated and briefly unavailable, as a warning before its sunset.",
+                            "api_version_retired": "410: The requested API version is retired. Upgrade to a supported version.",
+                            "bad_request": "400: The request is malformed, such as a body that is not valid JSON.",
+                            "conflict": "409: The request conflicts with the current state of the resource.",
+                            "endpoint_unavailable_for_version": "410: The endpoint cannot serve the requested API version. Use a newer version for this endpoint.",
+                            "forbidden": "403: The credentials are valid but do not allow this request.",
+                            "http_error": "400: An HTTP error without a more specific code.",
+                            "idempotency_in_progress": "409: A request with this Idempotency-Key is still running. Retry once it finishes.",
+                            "idempotency_key_mismatch": "422: The Idempotency-Key was already used for a different request. Use a new key.",
+                            "insufficient_scope": "403: The API key lacks a scope the endpoint requires. The error's meta lists the required scope.",
+                            "invalid_api_version": "400: The Api-Version header is not a known, released version.",
+                            "invalid_credentials": "401: The email address or password is wrong.",
+                            "invalid_fieldset": "400: A fields parameter names a type or field the endpoint does not allow.",
+                            "invalid_filter": "400: A filter names a field or operator the endpoint does not allow.",
+                            "invalid_idempotency_key": "400: The Idempotency-Key header is empty or too long.",
+                            "invalid_include": "400: The include parameter names a relationship the endpoint does not allow, or is nested too deeply.",
+                            "invalid_page": "400: A page parameter is invalid, such as a page size over the maximum or an unknown cursor.",
+                            "invalid_sort": "400: The sort parameter names a field the endpoint cannot sort by.",
+                            "method_not_allowed": "405: The route does not accept this HTTP method.",
+                            "not_found": "404: The resource or route does not exist, or is not visible to this client.",
+                            "rate_limited": "429: Too many requests. Wait for the seconds in Retry-After before trying again.",
+                            "server_error": "500: An unexpected server error. Retrying may succeed; quote the request ID when reporting it.",
+                            "service_unavailable": "503: The API is temporarily unavailable, such as during maintenance. Retry later.",
+                            "unauthenticated": "401: No credentials were sent, or they are invalid or revoked. Send a valid API key as a bearer token.",
+                            "validation_failed": "422: The request body failed validation. Each error points at the field at fault."
+                        }
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "detail": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "object",
+                        "properties": {
+                            "pointer": {
+                                "type": "string",
+                                "description": "A JSON pointer to the request document member at fault."
+                            },
+                            "parameter": {
+                                "type": "string",
+                                "description": "The query parameter at fault."
+                            },
+                            "header": {
+                                "type": "string",
+                                "description": "The request header at fault."
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object"
+                    },
+                    "meta": {
+                        "type": "object",
+                        "properties": {
+                            "request_id": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "ErrorDocument": {
+                "type": "object",
+                "required": [
+                    "errors"
+                ],
+                "properties": {
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Error"
+                        }
+                    }
+                }
+            },
+            "TeamsResource": {
+                "type": "object",
+                "required": [
+                    "type",
+                    "id"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "teams"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "attributes": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "The team's display name."
+                            },
+                            "plan": {
+                                "type": "string",
+                                "description": "The team's subscription plan.",
+                                "enum": [
+                                    "free",
+                                    "pro",
+                                    "enterprise"
+                                ],
+                                "x-enumDescriptions": {
+                                    "free": "Up to 3 members",
+                                    "pro": "Up to 50 members",
+                                    "enterprise": "Unlimited members, with SSO"
+                                }
+                            },
+                            "created_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "format": "date-time",
+                                "description": "When the team was created."
+                            },
+                            "updated_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "format": "date-time",
+                                "description": "When the team was last changed."
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object"
+                    },
+                    "meta": {
+                        "type": "object"
+                    }
+                }
+            },
+            "TokensResource": {
+                "type": "object",
+                "required": [
+                    "type",
+                    "id"
+                ],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "const": "tokens"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "attributes": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "What the token is for."
+                            },
+                            "abilities": {
+                                "description": "The scopes the token grants. * grants every scope.",
+                                "examples": [
+                                    [
+                                        "teams:read"
+                                    ]
+                                ],
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "plain_text_token": {
+                                "description": "Send it as Authorization: Bearer <token>. It is shown once and cannot be retrieved later.",
+                                "examples": [
+                                    "1|kQ7f2mX9…"
+                                ],
+                                "type": "string"
+                            },
+                            "created_at": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "format": "date-time",
+                                "description": "When the token was created."
+                            }
+                        }
+                    },
+                    "links": {
+                        "type": "object"
+                    },
+                    "meta": {
+                        "type": "object"
+                    }
+                }
+            }
+        },
+        "responses": {
+            "Error": {
+                "description": "An error, in the JSON:API error format.",
+                "content": {
+                    "application/vnd.api+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ErrorDocument"
+                        }
+                    }
+                }
+            }
+        },
+        "securitySchemes": {
+            "bearer": {
+                "type": "http",
+                "scheme": "bearer",
+                "description": "An API key (`fs_live_…`) or a token from another configured guard.\n\nScopes:\n\n- `teams:read`: Read teams.\n- `teams:write`: Create, change and delete teams."
+            }
+        }
+    }
+}

@@ -22,6 +22,20 @@ services:
       url: /
       title: Nuxt playground
       description: An app built with @fusion-stack/nuxt against the playground API. Sign in, filter, page and cancel orders.
+  starter:
+    # The API-only starter kit (packages/starter), installed against this monorepo's packages by
+    # bin/starter-install. Restarting reseeds its database.
+    command: >-
+      php artisan migrate:fresh --seed --force &&
+      APP_URL="$PUBLIC_URL" TRUSTED_PROXIES='*' PHP_CLI_SERVER_WORKERS=4
+      php artisan serve --host=0.0.0.0 --port="$PORT" --no-reload
+    cwd: packages/starter
+    port: 8001
+    health: /up
+    portal:
+      url: /docs
+      title: Starter kit
+      description: The API-only starter kit's API reference. Sign in with POST /v1/tokens as test@example.com / password.
   docs:
     command: npx vitepress dev --host 0.0.0.0 --port "$PORT"
     cwd: docs

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Installs the starter kit's dependencies in packages/starter against this monorepo's
+# unreleased packages. The kit's composer.json requires published versions, so this writes
+# composer.dev.json (gitignored) with path repositories for packages/laravel and
+# packages/mcp, and installs from that. Extra arguments go to composer update.
+set -euo pipefail
+
+cd "$(dirname "$0")/../packages/starter"
+
+php -r '
+$composer = json_decode(file_get_contents("composer.json"), true);
+$composer["repositories"] = [];
+foreach (["laravel", "mcp"] as $package) {
+    $composer["repositories"][] = [
+        "type" => "path",
+        "url" => "../{$package}",
+        // A version the kit'"'"'s constraints accept, as the packages are not tagged here.
+        "options" => ["symlink" => true, "versions" => ["fusion-stack/{$package}" => "0.1.999"]],
+    ];
+}
+file_put_contents("composer.dev.json", json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+'
+
+[[ -f .env ]] || cp .env.example .env
+[[ -f database/database.sqlite ]] || touch database/database.sqlite
+
+COMPOSER=composer.dev.json composer update --no-interaction --no-progress "$@"
+grep -q '^APP_KEY=.\+' .env || php artisan key:generate --ansi

@@ -45,3 +45,4 @@ step "Install PHP 8.4 and Composer" install_php
 step "Configure PHP" configure_php
 step "Install Composer dependencies" composer install --no-interaction --no-progress
 step "Install npm dependencies" npm ci --no-audit --no-fund
+step "Install the starter kit" bin/starter-install

@@ -32,6 +32,30 @@ jobs:
       - name: Tests
         run: composer test
 
+  starter:
+    name: Starter kit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/starter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      # Installs the kit against this commit's packages rather than released ones.
+      - run: ../../bin/starter-install
+      - run: composer check
+      - run: php artisan api:docs:lint --fail
+      # Attributes are typed from the database's columns, so migrate first.
+      - name: OpenAPI document is up to date
+        run: |
+          php artisan migrate --force
+          php artisan api:openapi --output=openapi.json
+          git diff --exit-code openapi.json
+
   js:
     name: JS packages and docs
     runs-on: ubuntu-latest

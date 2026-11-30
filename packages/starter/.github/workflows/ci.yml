@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v4
+      - name: Prepare the environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force
+      - name: Style
+        run: composer lint
+      - name: Static analysis
+        run: composer analyse
+      - name: Tests
+        run: composer test
+      - name: Docs lint
+        run: php artisan api:docs:lint --fail
+      # openapi.json is the API's contract. Commit it with the change that alters it, so pull
+      # requests show exactly what changed for clients. Attributes are typed from the database's
+      # columns, which is why the database is migrated above.
+      - name: OpenAPI document is up to date
+        run: |
+          php artisan api:openapi --output=openapi.json
+          git diff --exit-code openapi.json || (echo "openapi.json is out of date: run composer api and commit it." && exit 1)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Generate the TypeScript client
+        run: npx --yes @fusion-stack/client@^0.1 generate openapi.json --out client
+      - uses: actions/upload-artifact@v7
+        with:
+          name: client
+          path: client

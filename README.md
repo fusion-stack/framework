@@ -8,6 +8,7 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | --- | --- |
 | `packages/laravel` | `fusion-stack/laravel`, the core Composer package |
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
+| `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
 | `docs` | The fusion-stack.dev docs site (VitePress) |
 | `workbench` | Playground app for trying the package by hand |
 
@@ -38,7 +39,14 @@ Open `/` for a request console with example requests, or call the API directly:
 curl -g 'http://127.0.0.1:8000/v1/orders?include=customer&fields[orders]=reference,status'
 ```
 
-In an Amp orb, `amp orb services ensure` starts the playground and the docs site and prints their portal URLs.
+To work on the starter kit, install it against the local packages and use it like any Laravel app:
+
+```bash
+bin/starter-install
+cd packages/starter && composer check && php artisan serve
+```
+
+In an Amp orb, `amp orb services ensure` starts the playground, the starter kit and the docs site and prints their portal URLs.
 
 ## License
 
