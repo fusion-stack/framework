@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Workbench\App\Versioning\RenameCustomerNameToFullName;
 
 final class WorkbenchServiceProvider extends ServiceProvider
 {
@@ -18,7 +19,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
             'default' => '2026-06-01',
             'changes' => [
                 '2026-06-01' => [],
-                '2026-11-30.atlas' => [],
+                '2026-11-30.atlas' => [RenameCustomerNameToFullName::class],
             ],
             'retired' => ['2025-12-01'],
             'upgrade_guide_url' => 'https://fusion-stack.dev/upgrading',

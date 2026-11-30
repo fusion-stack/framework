@@ -22,6 +22,7 @@ Route::get('/', fn () => response()->file(dirname(__DIR__).'/resources/console.h
 
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index']);
+    Route::post('customers', [CustomerController::class, 'store']);
     Route::get('customers/{customer}', [CustomerController::class, 'show']);
 
     Route::get('orders', [OrderController::class, 'index']);
