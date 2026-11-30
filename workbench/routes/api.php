@@ -39,4 +39,10 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
         ->name('orders.summary');
     Route::get('orders/{order}/receipt', fn (Order $order) => ['reference' => $order->reference, 'lines' => [['description' => 'Order total', 'amount_cents' => $order->total_cents]]])
         ->name('orders.receipt');
+    // Frozen for versions before 2026-11-30.atlas: see Http/Controllers/Legacy/OrderInvoiceController.
+    Route::get('orders/{order}/invoice', fn (Order $order) => [
+        'reference' => $order->reference,
+        'lines' => [['description' => 'Order total', 'net_cents' => intdiv($order->total_cents * 5, 6), 'tax_cents' => $order->total_cents - intdiv($order->total_cents * 5, 6)]],
+        'served_by' => 'current route',
+    ])->name('orders.invoice');
 });

@@ -7,6 +7,7 @@ namespace Workbench\App\Providers;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 use Workbench\App\Versioning\AddCustomerOrdersEndpoint;
+use Workbench\App\Versioning\FreezeOrderInvoiceForOlderVersions;
 use Workbench\App\Versioning\RemoveOrderSummaryEndpoint;
 use Workbench\App\Versioning\RenameCustomerNameToFullName;
 use Workbench\App\Versioning\RetireOrderReceiptForOlderVersions;
@@ -34,6 +35,7 @@ final class WorkbenchServiceProvider extends ServiceProvider
                     AddCustomerOrdersEndpoint::class,
                     RemoveOrderSummaryEndpoint::class,
                     RetireOrderReceiptForOlderVersions::class,
+                    FreezeOrderInvoiceForOlderVersions::class,
                 ],
             ],
             'retired' => ['2025-12-01'],
