@@ -1,0 +1,46 @@
+{
+  "name": "@fusion-stack/nuxt",
+  "version": "0.0.0",
+  "description": "Nuxt module for Fusion Stack APIs: runtime config, auth tokens, useApi() and SSR-safe useApiData().",
+  "license": "MIT",
+  "homepage": "https://fusion-stack.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fusion-stack/framework.git",
+    "directory": "packages/nuxt"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js"
+    }
+  },
+  "main": "./dist/module.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "nuxt dev playground",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate:api": "fusion-stack-client generate ${FUSION_STACK_API_URL:-http://localhost:8000}/openapi.json --out playground/api"
+  },
+  "dependencies": {
+    "@fusion-stack/client": "0.0.0",
+    "@nuxt/kit": "^4.7.1",
+    "defu": "^6.1.7"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0"
+  },
+  "devDependencies": {
+    "@nuxt/schema": "^4.7.1",
+    "@nuxt/test-utils": "^4.4.0",
+    "@types/node": "^24.19.4",
+    "nuxt": "^4.7.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

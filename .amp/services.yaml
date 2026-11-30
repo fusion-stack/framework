@@ -11,6 +11,17 @@ services:
       url: /
       title: Playground API
       description: Request console for the workbench API built with fusion-stack/laravel. Restarting the service reseeds the database.
+  nuxt:
+    # The @fusion-stack/nuxt playground app, calling the playground API (SSR direct, browser via a Nitro proxy).
+    command: >-
+      npm run build --workspace @fusion-stack/client &&
+      npx nuxt dev playground --host 0.0.0.0 --port "$PORT"
+    cwd: packages/nuxt
+    port: 3000
+    portal:
+      url: /
+      title: Nuxt playground
+      description: An app built with @fusion-stack/nuxt against the playground API. Sign in, filter, page and cancel orders.
   docs:
     command: npx vitepress dev --host 0.0.0.0 --port "$PORT"
     cwd: docs

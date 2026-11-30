@@ -6,6 +6,9 @@ composer.phar
 
 # Built output
 packages/sdk-ts/dist/
+packages/nuxt/dist/
+.nuxt/
+.output/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 

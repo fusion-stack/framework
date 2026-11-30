@@ -42,6 +42,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Build first: @fusion-stack/nuxt typechecks and tests against @fusion-stack/client's dist.
+      - run: npm run build
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build

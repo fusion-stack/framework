@@ -4,6 +4,7 @@
   "description": "Fusion Stack development monorepo: npm workspaces for the JS packages and docs.",
   "workspaces": [
     "packages/sdk-ts",
+    "packages/nuxt",
     "docs"
   ],
   "engines": {
