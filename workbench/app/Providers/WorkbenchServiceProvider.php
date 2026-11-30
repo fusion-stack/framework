@@ -41,5 +41,8 @@ final class WorkbenchServiceProvider extends ServiceProvider
             'retired' => ['2025-12-01'],
             'upgrade_guide_url' => 'https://fusion-stack.dev/upgrading',
         ]]);
+
+        // A tiny tier so the console can reach a 429 in a few clicks.
+        config(['api.rate_limit.tiers.sandbox' => ['limit' => 3, 'per_seconds' => 60]]);
     }
 }

@@ -24,11 +24,12 @@ final class DatabaseSeeder extends Seeder
 
         // Keys with fixed values for the request console. Real keys come from ApiKey::issue().
         foreach ([
-            'fs_test_playground_read' => ['Read only', ['orders:read', 'customers:read'], '2026-11-30.atlas'],
-            'fs_test_playground_write' => ['Read and write', ['orders:*', 'customers:*'], '2026-11-30.atlas'],
-            'fs_test_playground_pinned' => ['Pinned to 2026-06-01', ['*'], '2026-06-01'],
-        ] as $plain => [$name, $scopes, $version]) {
-            (new ApiKey(['name' => $name, 'prefix' => ApiKey::TEST_PREFIX, 'hint' => substr($plain, -4), 'scopes' => $scopes, 'version' => $version]))
+            'fs_test_playground_read' => ['Read only', ['orders:read', 'customers:read'], '2026-11-30.atlas', null],
+            'fs_test_playground_write' => ['Read and write', ['orders:*', 'customers:*'], '2026-11-30.atlas', null],
+            'fs_test_playground_pinned' => ['Pinned to 2026-06-01', ['*'], '2026-06-01', null],
+            'fs_test_playground_sandbox' => ['Sandbox tier: 3 requests a minute', ['*'], '2026-11-30.atlas', 'sandbox'],
+        ] as $plain => [$name, $scopes, $version, $tier]) {
+            (new ApiKey(['name' => $name, 'prefix' => ApiKey::TEST_PREFIX, 'hint' => substr($plain, -4), 'scopes' => $scopes, 'version' => $version, 'rate_limit_tier' => $tier]))
                 ->forceFill(['token_hash' => hash('sha256', $plain)])
                 ->save();
         }
