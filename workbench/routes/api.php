@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
+use FusionStack\Laravel\OpenApi\Changelog;
 use FusionStack\Laravel\OpenApi\Generator;
 use FusionStack\Laravel\Versioning\ApiVersion;
 use FusionStack\Laravel\Versioning\VersionRegistry;
@@ -39,6 +40,9 @@ Route::get('openapi.json', function (Request $request, Generator $generator, Ver
         ? response()->json(['message' => 'Unknown version. Run api:version:list to see the versions.'], 404)
         : response()->json($generator->generate($version), options: JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
 });
+
+// The changelog, as `php artisan api:changelog` generates it.
+Route::get('changelog.md', fn (Changelog $changelog) => response($changelog->markdown(), headers: ['Content-Type' => 'text/markdown; charset=utf-8']));
 
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index'])->middleware('cache-control:private,max-age=10');
