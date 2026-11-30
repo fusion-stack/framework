@@ -6,19 +6,20 @@ namespace Workbench\App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Workbench\App\Http\Queries\CustomerQuery;
 use Workbench\App\Http\Resources\CustomerResource;
 use Workbench\App\Models\Customer;
 
 final class CustomerController
 {
-    public function index(): AnonymousResourceCollection
+    public function index(CustomerQuery $query): AnonymousResourceCollection
     {
-        return CustomerResource::collection(Customer::query()->orderBy('id')->cursorPaginate(25));
+        return CustomerResource::collection($query->paginate());
     }
 
-    public function show(Customer $customer): CustomerResource
+    public function show(CustomerQuery $query, string $customer): CustomerResource
     {
-        return new CustomerResource($customer);
+        return new CustomerResource($query->find($customer));
     }
 
     public function store(Request $request): CustomerResource

@@ -9,19 +9,20 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 use Workbench\App\ErrorCode;
+use Workbench\App\Http\Queries\OrderQuery;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Order;
 
 final class OrderController
 {
-    public function index(): AnonymousResourceCollection
+    public function index(OrderQuery $query): AnonymousResourceCollection
     {
-        return OrderResource::collection(Order::query()->latest('id')->cursorPaginate(25));
+        return OrderResource::collection($query->paginate());
     }
 
-    public function show(Order $order): OrderResource
+    public function show(OrderQuery $query, string $order): OrderResource
     {
-        return new OrderResource($order);
+        return new OrderResource($query->find($order));
     }
 
     public function store(Request $request): OrderResource

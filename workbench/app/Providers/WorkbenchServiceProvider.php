@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Workbench\App\Providers;
 
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\ServiceProvider;
 use Workbench\App\Versioning\AddCustomerOrdersEndpoint;
 use Workbench\App\Versioning\RemoveOrderSummaryEndpoint;
@@ -12,6 +13,12 @@ use Workbench\App\Versioning\RetireOrderReceiptForOlderVersions;
 
 final class WorkbenchServiceProvider extends ServiceProvider
 {
+    public function boot(): void
+    {
+        // The orb portal proxies HTTPS, so trust its forwarded headers for correct page links.
+        TrustProxies::at('*');
+    }
+
     public function register(): void
     {
         // Versioning is on in the playground so Api-Version handling can be tried by hand.
