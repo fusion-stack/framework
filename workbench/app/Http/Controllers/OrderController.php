@@ -9,6 +9,7 @@ use FusionStack\Laravel\Caching\CacheControl;
 use FusionStack\Laravel\Caching\CacheResponse;
 use FusionStack\Laravel\Errors\ApiException;
 use FusionStack\Laravel\OpenApi\Endpoint;
+use FusionStack\Mcp\McpTool;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Str;
 use Workbench\App\ErrorCode;
@@ -23,6 +24,7 @@ final class OrderController
 {
     // Orders include their customer, so customer changes flush these too.
     #[CacheResponse(ttl: 60, tags: ['orders', 'customers'])]
+    #[McpTool(name: 'list_orders')]
     #[Endpoint('List orders', 'Orders, newest first. Filter by status, total or reference, and include each customer.')]
     public function index(OrderQuery $query): AnonymousResourceCollection
     {
@@ -31,12 +33,14 @@ final class OrderController
 
     #[CacheControl(maxAge: 30, private: true)]
     #[CacheResponse(ttl: 60, tags: ['orders:{order}', 'customers'])]
+    #[McpTool(name: 'get_order')]
     #[Endpoint('Get an order')]
     public function show(OrderQuery $query, string $order): OrderResource
     {
         return new OrderResource($query->find($order));
     }
 
+    #[McpTool(name: 'create_order', destructive: false)]
     #[Endpoint('Create an order', 'Creates a pending order for a customer.')]
     public function store(StoreOrderRequest $request): OrderResource
     {
@@ -53,6 +57,7 @@ final class OrderController
     }
 
     #[RequiresScope('orders:write', 'Change orders, such as cancelling them.')]
+    #[McpTool(name: 'cancel_order', destructive: true)]
     #[Endpoint('Cancel an order', 'Only pending and paid orders can be cancelled; others get a 409 order_not_cancellable.')]
     public function cancel(Order $order): OrderResource
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\App\Http\Controllers;
 
 use FusionStack\Laravel\OpenApi\Endpoint;
+use FusionStack\Mcp\McpTool;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Workbench\App\Http\Queries\CustomerQuery;
 use Workbench\App\Http\Requests\StoreCustomerRequest;
@@ -19,6 +20,7 @@ final class CustomerController
         return CustomerResource::collection($query->paginate());
     }
 
+    #[McpTool]
     #[Endpoint('Get a customer')]
     public function show(CustomerQuery $query, string $customer): CustomerResource
     {

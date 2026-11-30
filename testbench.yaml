@@ -6,6 +6,8 @@ laravel: '@testbench'
 
 providers:
   - FusionStack\Laravel\ApiServiceProvider
+  - Laravel\Mcp\Server\McpServiceProvider
+  - FusionStack\Mcp\McpServiceProvider
   - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:

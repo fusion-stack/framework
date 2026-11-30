@@ -9,10 +9,14 @@
         <testsuite name="laravel">
             <directory>packages/laravel/tests</directory>
         </testsuite>
+        <testsuite name="mcp">
+            <directory>packages/mcp/tests</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>
             <directory>packages/laravel/src</directory>
+            <directory>packages/mcp/src</directory>
         </include>
     </source>
     <php>

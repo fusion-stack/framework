@@ -6,9 +6,15 @@ parameters:
     paths:
         - packages/laravel/src
         - packages/laravel/config
+        - packages/mcp/src
+        - packages/mcp/config
         - workbench/app
     ignoreErrors:
         # A testing trait for package users; the package's own tests use it, and PHPStan does not analyse them.
         -
             identifier: trait.unused
             path: packages/laravel/src/Testing/InteractsWithApi.php
+        # A testing trait for package users, used by the package's own tests.
+        -
+            identifier: trait.unused
+            path: packages/mcp/src/Testing/InteractsWithMcp.php

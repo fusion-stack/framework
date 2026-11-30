@@ -49,5 +49,10 @@ final class WorkbenchServiceProvider extends ServiceProvider
         // A tiny tier so the console can reach a 429 in a few clicks.
         config(['api.rate_limit.tiers.sandbox' => ['limit' => 3, 'per_seconds' => 60]]);
         config(['api.openapi.error_codes' => [ErrorCode::class]]);
+
+        // laravel/mcp rejects browser requests from origins other than localhost and app.url. The
+        // playground is reached through orb portals on their own hostnames, so its request console
+        // can call /mcp. Real apps list their own origins in mcp.allowed_origins.
+        config(['mcp.allowed_origins' => ['*']]);
     }
 }

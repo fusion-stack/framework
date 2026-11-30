@@ -14,7 +14,8 @@
     ],
     "require": {
         "php": "^8.4",
-        "fusion-stack/laravel": "@dev"
+        "fusion-stack/laravel": "@dev",
+        "fusion-stack/mcp": "@dev"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
@@ -28,7 +29,8 @@
             "FusionStack\\Laravel\\Tests\\": "packages/laravel/tests/",
             "Workbench\\App\\": "workbench/app/",
             "Workbench\\Database\\Factories\\": "workbench/database/factories/",
-            "Workbench\\Database\\Seeders\\": "workbench/database/seeders/"
+            "Workbench\\Database\\Seeders\\": "workbench/database/seeders/",
+            "FusionStack\\Mcp\\Tests\\": "packages/mcp/tests/"
         }
     },
     "scripts": {
@@ -44,7 +46,10 @@
             "@build",
             "@php vendor/bin/testbench serve --ansi"
         ],
-        "test": "@php vendor/bin/pest --test-directory=packages/laravel/tests",
+        "test": [
+            "@php vendor/bin/pest --test-directory=packages/laravel/tests --testsuite=laravel",
+            "@php vendor/bin/pest --test-directory=packages/mcp/tests --testsuite=mcp"
+        ],
         "lint": "@php vendor/bin/pint --test",
         "format": "@php vendor/bin/pint",
         "analyse": "@php vendor/bin/phpstan analyse --memory-limit=1G",
