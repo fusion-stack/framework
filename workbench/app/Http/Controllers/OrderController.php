@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Workbench\App\Http\Controllers;
 
 use FusionStack\Laravel\Auth\RequiresScope;
+use FusionStack\Laravel\Caching\CacheControl;
 use FusionStack\Laravel\Errors\ApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -21,6 +22,7 @@ final class OrderController
         return OrderResource::collection($query->paginate());
     }
 
+    #[CacheControl(maxAge: 30, private: true)]
     public function show(OrderQuery $query, string $order): OrderResource
     {
         return new OrderResource($query->find($order));

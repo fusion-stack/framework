@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
 use Workbench\App\Http\Controllers\OrderController;
@@ -26,11 +28,14 @@ use Workbench\App\Models\Order;
 Route::get('/', fn () => response()->file(dirname(__DIR__).'/resources/console.html'));
 
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
-    Route::get('customers', [CustomerController::class, 'index']);
+    Route::get('customers', [CustomerController::class, 'index'])->middleware('cache-control:private,max-age=10');
     Route::post('customers', [CustomerController::class, 'store']);
     Route::get('customers/{customer}', [CustomerController::class, 'show']);
     Route::get('customers/{customer}/orders', fn (Customer $customer) => OrderResource::collection($customer->orders()->latest('id')->cursorPaginate(25)))
         ->name('customers.orders');
+
+    // The cache key for this request: try reordering include, fields or query parameters.
+    Route::get('cache-key', fn (Request $request) => ['key' => (string) CacheKey::for($request), 'parts' => CacheKey::for($request)->parts()]);
 
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
