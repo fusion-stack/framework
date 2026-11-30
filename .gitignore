@@ -1,0 +1,18 @@
+/vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+composer.phar
+
+# Built output
+packages/sdk-ts/dist/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+
+# Amp orbs: generated portal state and local scratch files
+.amp/portals/
+.amp/in/
+
+.DS_Store
+.idea/
+.vscode/

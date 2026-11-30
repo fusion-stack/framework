@@ -1,0 +1,35 @@
+# Testbench Workbench: the playground app for trying the package by hand.
+# `composer build` recreates the SQLite database and seeds it; `composer serve` builds and serves it.
+# Package tests do not load this app; they register only the package provider.
+
+laravel: '@testbench'
+
+providers:
+  - FusionStack\Laravel\ApiServiceProvider
+
+migrations:
+  - workbench/database/migrations
+
+env:
+  - APP_NAME="Fusion Stack Playground"
+  - APP_DEBUG=true
+  - DB_CONNECTION=sqlite
+  - CACHE_STORE=file
+
+workbench:
+  start: /
+  install: true
+  health: true
+  discovers:
+    web: false
+    api: true
+    commands: false
+    components: false
+    views: false
+  build:
+    - create-sqlite-db
+    - db-wipe
+    - migrate-fresh:
+        --seeder: Workbench\Database\Seeders\DatabaseSeeder
+  assets: []
+  sync: []

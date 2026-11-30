@@ -1,0 +1,10 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: max
+    paths:
+        - packages/laravel/src
+        - packages/laravel/config
+        - packages/laravel/tests
+        - workbench/app

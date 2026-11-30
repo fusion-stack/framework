@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fusion Stack playground</title>
+<style>
+  :root { color-scheme: light dark; --border: #8884; --muted: #888; --accent: #6d5dfc; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; }
+  header { padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 16px; margin: 0; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: 240px 1fr 1fr; min-height: calc(100vh - 50px); }
+  section { padding: 16px 20px; border-right: 1px solid var(--border); min-width: 0; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+  .examples button { display: block; width: 100%; text-align: left; margin-bottom: 4px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: none; color: inherit; font: 12px ui-monospace, monospace; cursor: pointer; overflow-wrap: anywhere; }
+  .examples button:hover { border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  select, input, textarea { font: 13px ui-monospace, monospace; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: none; color: inherit; }
+  input { flex: 1; }
+  textarea { width: 100%; resize: vertical; margin-bottom: 10px; }
+  #send { padding: 6px 16px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  pre { margin: 0 0 12px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; overflow: auto; font: 12px/1.5 ui-monospace, monospace; white-space: pre-wrap; word-break: break-word; }
+  #status { font-weight: 600; margin-bottom: 8px; }
+  .ok { color: #1a7f37; } .err { color: #cf222e; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } section { border-right: 0; border-bottom: 1px solid var(--border); } }
+</style>
+</head>
+<body>
+<header><h1>Fusion Stack playground</h1><span>Send requests to the workbench API that uses fusion-stack/laravel.</span></header>
+<main>
+  <section class="examples">
+    <h2>Examples</h2>
+    <div id="examples"></div>
+  </section>
+  <section>
+    <h2>Request</h2>
+    <div class="row">
+      <select id="method"><option>GET</option><option>POST</option><option>PATCH</option><option>PUT</option><option>DELETE</option></select>
+      <input id="path" value="/v1/orders?include=customer" aria-label="Path">
+      <button id="send">Send</button>
+    </div>
+    <label for="headers"><h2>Headers (one per line)</h2></label>
+    <textarea id="headers" rows="5">Accept: application/vnd.api+json
+Content-Type: application/vnd.api+json</textarea>
+    <label for="body"><h2>Body</h2></label>
+    <textarea id="body" rows="14"></textarea>
+  </section>
+  <section>
+    <h2>Response</h2>
+    <div id="status">Send a request to see the response.</div>
+    <pre id="response-headers" hidden></pre>
+    <pre id="response-body" hidden></pre>
+  </section>
+</main>
+<script>
+const examples = [
+  { method: 'GET', path: '/v1/orders' },
+  { method: 'GET', path: '/v1/orders?include=customer' },
+  { method: 'GET', path: '/v1/orders?fields[orders]=reference,status' },
+  { method: 'GET', path: '/v1/orders/1' },
+  { method: 'GET', path: '/v1/customers?include=orders' },
+  { method: 'GET', path: '/v1/customers/1' },
+  { method: 'POST', path: '/v1/orders', body: { data: { type: 'orders', attributes: { total_cents: 1999, currency: 'GBP' }, relationships: { customer: { data: { type: 'customers', id: '1' } } } } } },
+  { method: 'POST', path: '/v1/orders', body: { data: { type: 'orders', attributes: {} } } },
+  { method: 'GET', path: '/v1/orders/999999' },
+];
+const $ = (id) => document.getElementById(id);
+for (const example of examples) {
+  const button = document.createElement('button');
+  button.textContent = `${example.method} ${example.path}`;
+  button.onclick = () => {
+    $('method').value = example.method;
+    $('path').value = example.path;
+    $('body').value = example.body ? JSON.stringify(example.body, null, 2) : '';
+    send();
+  };
+  $('examples').append(button);
+}
+async function send() {
+  const headers = new Headers();
+  for (const line of $('headers').value.split('\n')) {
+    const at = line.indexOf(':');
+    if (at > 0) headers.set(line.slice(0, at).trim(), line.slice(at + 1).trim());
+  }
+  const method = $('method').value;
+  const body = method === 'GET' || !$('body').value.trim() ? undefined : $('body').value;
+  $('status').textContent = 'Sending…';
+  $('status').className = '';
+  const started = performance.now();
+  try {
+    const response = await fetch($('path').value, { method, headers, body, credentials: 'same-origin' });
+    const elapsed = Math.round(performance.now() - started);
+    const text = await response.text();
+    $('status').textContent = [response.status, response.statusText, '·', `${elapsed} ms`].filter(Boolean).join(' ');
+    $('status').className = response.ok ? 'ok' : 'err';
+    $('response-headers').textContent = [...response.headers].map(([k, v]) => `${k}: ${v}`).join('\n');
+    try { $('response-body').textContent = JSON.stringify(JSON.parse(text), null, 2); }
+    catch { $('response-body').textContent = text || '(empty body)'; }
+    $('response-headers').hidden = false;
+    $('response-body').hidden = false;
+  } catch (error) {
+    $('status').textContent = `Request failed: ${error.message}`;
+    $('status').className = 'err';
+  }
+}
+$('send').onclick = send;
+$('path').addEventListener('keydown', (event) => { if (event.key === 'Enter') send(); });
+</script>
+</body>
+</html>

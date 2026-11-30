@@ -1,0 +1,45 @@
+# Fusion Stack
+
+Stripe-style date-based versioning, JSON:API responses, correct HTTP caching, idempotency and versioned webhooks for API-first Laravel projects, plus a generated TypeScript SDK for Nuxt and React Native clients.
+
+This is the development monorepo, `fusion-stack/framework`. All issues and pull requests go here. PHP packages are split to read-only repos for Packagist on release.
+
+| Path | Package |
+| --- | --- |
+| `packages/laravel` | `fusion-stack/laravel`, the core Composer package |
+| `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
+| `docs` | The fusion-stack.dev docs site (VitePress) |
+| `workbench` | Playground app for trying the package by hand |
+
+## Requirements
+
+PHP 8.4+ with `mbstring`, `intl`, `bcmath` and `pdo_sqlite`, Composer 2, and Node 22+.
+
+## Getting started
+
+```bash
+composer install
+npm install
+composer check   # Pint, PHPStan and Pest
+npm test
+```
+
+## Trying the package by hand
+
+The `workbench/` directory is a Laravel 13 app, run by [Orchestra Testbench Workbench](https://packages.tools/workbench), with a small Customers and Orders API under `/v1` that uses the package.
+
+```bash
+composer serve   # resets and seeds the SQLite database, then serves on http://127.0.0.1:8000
+```
+
+Open `/` for a request console with example requests, or call the API directly:
+
+```bash
+curl -g 'http://127.0.0.1:8000/v1/orders?include=customer&fields[orders]=reference,status'
+```
+
+In an Amp orb, `amp orb services ensure` starts the playground and the docs site and prints their portal URLs.
+
+## License
+
+Fusion Stack is open source software licensed under the [MIT license](LICENSE).

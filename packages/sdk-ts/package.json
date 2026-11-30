@@ -1,0 +1,32 @@
+{
+  "name": "@fusion-stack/client",
+  "version": "0.0.0",
+  "description": "Framework-agnostic TypeScript runtime and generator for Fusion Stack APIs.",
+  "license": "MIT",
+  "homepage": "https://fusion-stack.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fusion-stack/framework.git",
+    "directory": "packages/sdk-ts"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

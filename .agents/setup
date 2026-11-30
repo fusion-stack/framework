@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb (Debian 13) for Fusion Stack development.
+# Idempotent: a warm run on a restored snapshot only verifies installed state.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+step() {
+  local label=$1
+  shift
+  local started=$SECONDS
+  echo "==> $label"
+  "$@"
+  echo "    done in $((SECONDS - started))s"
+}
+
+php_packages=(
+  php8.4-cli php8.4-mbstring php8.4-xml php8.4-curl php8.4-sqlite3
+  php8.4-zip php8.4-intl php8.4-bcmath unzip composer
+)
+
+install_php() {
+  local missing=()
+  for package in "${php_packages[@]}"; do
+    dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
+  done
+  if ((${#missing[@]} == 0)); then
+    echo "    PHP toolchain already installed"
+    return
+  fi
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+}
+
+step "Install PHP 8.4 and Composer" install_php
+step "Install Composer dependencies" composer install --no-interaction --no-progress
+step "Install npm dependencies" npm ci --no-audit --no-fund

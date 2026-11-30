@@ -1,0 +1,19 @@
+{
+  "name": "fusion-stack-framework",
+  "private": true,
+  "description": "Fusion Stack development monorepo: npm workspaces for the JS packages and docs.",
+  "workspaces": [
+    "packages/sdk-ts",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "docs:dev": "npm run dev --workspace docs",
+    "docs:build": "npm run build --workspace docs"
+  }
+}

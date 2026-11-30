@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Workbench\App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
+use Workbench\App\Http\Resources\OrderResource;
+use Workbench\App\Models\Order;
+
+final class OrderController
+{
+    public function index(): AnonymousResourceCollection
+    {
+        return OrderResource::collection(Order::query()->latest('id')->cursorPaginate(25));
+    }
+
+    public function show(Order $order): OrderResource
+    {
+        return new OrderResource($order);
+    }
+
+    public function store(Request $request): OrderResource
+    {
+        $request->validate([
+            'data.type' => ['required', 'in:orders'],
+            'data.attributes.total_cents' => ['required', 'integer', 'min:0'],
+            'data.attributes.currency' => ['required', 'string', 'size:3'],
+            'data.relationships.customer.data.id' => ['required', 'exists:customers,id'],
+        ]);
+
+        $order = Order::query()->create([
+            'customer_id' => $request->integer('data.relationships.customer.data.id'),
+            'reference' => 'ORD-'.Str::upper(Str::random(8)),
+            'status' => 'pending',
+            'total_cents' => $request->integer('data.attributes.total_cents'),
+            'currency' => $request->string('data.attributes.currency')->upper()->toString(),
+        ]);
+
+        return new OrderResource($order);
+    }
+}

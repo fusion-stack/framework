@@ -1,0 +1,20 @@
+services:
+  playground:
+    # Rebuilds the SQLite database with fresh seed data on every start, then serves the workbench app.
+    command: >-
+      composer build --no-interaction &&
+      APP_URL="$PUBLIC_URL" PHP_CLI_SERVER_WORKERS=4
+      vendor/bin/testbench serve --host=0.0.0.0 --port="$PORT" --no-reload
+    port: 8000
+    health: /up
+    portal:
+      url: /
+      title: Playground API
+      description: Request console for the workbench API built with fusion-stack/laravel. Restarting the service reseeds the database.
+  docs:
+    command: npx vitepress dev --host 0.0.0.0 --port "$PORT"
+    cwd: docs
+    portal:
+      url: /
+      title: Docs
+      description: VitePress docs site (fusion-stack.dev) in dev mode.
