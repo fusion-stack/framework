@@ -7,3 +7,8 @@ parameters:
         - packages/laravel/src
         - packages/laravel/config
         - workbench/app
+    ignoreErrors:
+        # A testing trait for package users; the package's own tests use it, and PHPStan does not analyse them.
+        -
+            identifier: trait.unused
+            path: packages/laravel/src/Testing/InteractsWithApi.php
