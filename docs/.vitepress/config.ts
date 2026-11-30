@@ -10,6 +10,13 @@ export default defineConfig({
   },
   themeConfig: {
     search: { provider: 'local' },
+    nav: [{ text: 'Guides', link: '/guide/client-setup' }],
+    sidebar: [
+      {
+        text: 'Guides',
+        items: [{ text: 'Client project setup', link: '/guide/client-setup' }],
+      },
+    ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/fusion-stack/framework' }],
   },
 })
