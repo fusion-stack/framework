@@ -14,7 +14,10 @@ export default defineConfig({
     sidebar: [
       {
         text: 'Guides',
-        items: [{ text: 'Client project setup', link: '/guide/client-setup' }],
+        items: [
+          { text: 'Client project setup', link: '/guide/client-setup' },
+          { text: 'MCP server', link: '/guide/mcp' },
+        ],
       },
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/fusion-stack/framework' }],
