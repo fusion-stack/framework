@@ -5,6 +5,9 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
 use Workbench\App\Http\Controllers\OrderController;
+use Workbench\App\Http\Resources\OrderResource;
+use Workbench\App\Models\Customer;
+use Workbench\App\Models\Order;
 
 /*
 |--------------------------------------------------------------------------
@@ -24,9 +27,16 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::get('customers', [CustomerController::class, 'index']);
     Route::post('customers', [CustomerController::class, 'store']);
     Route::get('customers/{customer}', [CustomerController::class, 'show']);
+    Route::get('customers/{customer}/orders', fn (Customer $customer) => OrderResource::collection($customer->orders()->latest('id')->cursorPaginate(25)))
+        ->name('customers.orders');
 
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
     Route::get('orders/{order}', [OrderController::class, 'show']);
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
+    // Endpoint-level version changes: see the Versioning classes registered in WorkbenchServiceProvider.
+    Route::get('orders/{order}/summary', fn (Order $order) => ['reference' => $order->reference, 'total_cents' => $order->total_cents])
+        ->name('orders.summary');
+    Route::get('orders/{order}/receipt', fn (Order $order) => ['reference' => $order->reference, 'lines' => [['description' => 'Order total', 'amount_cents' => $order->total_cents]]])
+        ->name('orders.receipt');
 });

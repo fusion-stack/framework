@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Workbench\App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Workbench\App\Versioning\AddCustomerOrdersEndpoint;
+use Workbench\App\Versioning\RemoveOrderSummaryEndpoint;
 use Workbench\App\Versioning\RenameCustomerNameToFullName;
+use Workbench\App\Versioning\RetireOrderReceiptForOlderVersions;
 
 final class WorkbenchServiceProvider extends ServiceProvider
 {
@@ -19,7 +22,12 @@ final class WorkbenchServiceProvider extends ServiceProvider
             'default' => '2026-06-01',
             'changes' => [
                 '2026-06-01' => [],
-                '2026-11-30.atlas' => [RenameCustomerNameToFullName::class],
+                '2026-11-30.atlas' => [
+                    RenameCustomerNameToFullName::class,
+                    AddCustomerOrdersEndpoint::class,
+                    RemoveOrderSummaryEndpoint::class,
+                    RetireOrderReceiptForOlderVersions::class,
+                ],
             ],
             'retired' => ['2025-12-01'],
             'upgrade_guide_url' => 'https://fusion-stack.dev/upgrading',
