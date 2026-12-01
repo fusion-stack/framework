@@ -7,6 +7,6 @@
     ".": "./index.ts"
   },
   "dependencies": {
-    "@fusion-stack/client": "^0.1.0"
+    "@fusion-stack/client": "^0.2.0"
   }
 }

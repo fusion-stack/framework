@@ -26,7 +26,7 @@ foreach (["laravel", "mcp"] as $package) {
         "type" => "path",
         "url" => getenv("PACKAGES")."/{$package}",
         // A version the kit'"'"'s constraints accept, as the packages are not tagged here.
-        "options" => ["symlink" => true, "versions" => ["fusion-stack/{$package}" => "0.1.999"]],
+        "options" => ["symlink" => true, "versions" => ["fusion-stack/{$package}" => "0.2.999"]],
     ];
 }
 file_put_contents("composer.dev.json", json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");

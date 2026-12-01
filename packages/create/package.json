@@ -1,6 +1,6 @@
 {
   "name": "@fusion-stack/create",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Creates a Fusion Stack app: an API-first Laravel app, optionally with a Nuxt frontend. Run npm create @fusion-stack.",
   "license": "MIT",
   "homepage": "https://fusion-stack.dev",
