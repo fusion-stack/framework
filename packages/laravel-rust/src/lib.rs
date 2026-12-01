@@ -41,6 +41,8 @@ pub mod request_id;
 pub mod resources;
 pub mod response_cache;
 mod time;
+#[cfg(feature = "database")]
+pub mod usage;
 pub mod versioning;
 
 use std::sync::Arc;
@@ -76,6 +78,7 @@ pub struct Config {
     pub(crate) auth: bool,
     pub(crate) client_resolver: Option<auth::ClientResolver>,
     pub(crate) rate_limit: RateLimitConfig,
+    pub(crate) track_usage: bool,
 }
 
 /// `api.rate_limit` in the PHP package.
@@ -133,6 +136,7 @@ impl Default for Config {
             },
             auth: true,
             client_resolver: None,
+            track_usage: true,
             rate_limit: RateLimitConfig {
                 enabled: true,
                 tiers: vec![
@@ -256,6 +260,14 @@ impl Config {
     #[must_use]
     pub fn client_resolver(mut self, resolver: auth::ClientResolver) -> Self {
         self.client_resolver = Some(resolver);
+        self
+    }
+
+    /// Whether each client's versions are recorded in `api_version_usage`, once a day per version
+    /// (`api.versions.track_usage`, on). Needs the `database` feature.
+    #[must_use]
+    pub const fn track_usage(mut self, enabled: bool) -> Self {
+        self.track_usage = enabled;
         self
     }
 
@@ -498,6 +510,15 @@ async fn versioned(
     let version = registry
         .resolve(header, time::now())
         .map_err(|error| error.into_error())?;
+
+    #[cfg(feature = "database")]
+    if state.config.track_usage
+        && let Some(client) = request
+            .extension::<Context>()
+            .and_then(|context| context.client.as_ref())
+    {
+        usage::record(client, &version).await;
+    }
 
     let route = route_of(&request);
     let path = request.path().trim_start_matches('/').to_owned();
