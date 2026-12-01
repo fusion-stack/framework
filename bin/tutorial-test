@@ -75,7 +75,7 @@ async function usePackagesFromHere() {
     const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: join(root, 'packages', name), encoding: 'utf8' });
     execFileSync('bash', ['-c', `tar -cf - -T - | tar -xf - -C ${JSON.stringify(copy)}`], { cwd: join(root, 'packages', name), input: files });
 
-    return { type: 'path', url: copy, options: { symlink: false, versions: { [`fusion-stack/${name}`]: '0.1.999' } } };
+    return { type: 'path', url: copy, options: { symlink: false, versions: { [`fusion-stack/${name}`]: '0.2.999' } } };
   });
   const composerHome = join(work, '.composer');
   mkdirSync(composerHome);

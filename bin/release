@@ -75,6 +75,7 @@ const constraints = {
   'docs/guide/client-setup.md': [[`"@fusion-stack/client": "^${from}.0"`, `"@fusion-stack/client": "^${to}.0"`]],
   // The version bin/starter-install gives the local packages, which the kit's constraint must accept.
   'bin/starter-install': [[`=> "${from}.999"`, `=> "${to}.999"`]],
+  'bin/tutorial-test': [[`'${from}.999'`, `'${to}.999'`]],
 };
 
 for (const [path, pairs] of Object.entries(constraints)) {
