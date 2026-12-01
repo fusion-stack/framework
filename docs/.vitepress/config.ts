@@ -33,6 +33,7 @@ export default defineConfig({
           { text: 'JSON:API', link: '/concepts/json-api' },
           { text: 'Caching', link: '/concepts/caching' },
           { text: 'Idempotency', link: '/concepts/idempotency' },
+          { text: 'Glossary', link: '/glossary' },
         ],
       },
       {

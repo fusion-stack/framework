@@ -1,6 +1,6 @@
 # Getting started
 
-This guide takes you from nothing to a running API with a resource of your own. It takes about fifteen minutes. Each step shows what you should see, so you can tell it worked before moving on.
+This guide takes you from nothing to a running API with a resource of your own. It takes about fifteen minutes. Each step shows what you should see, so you can tell it worked before moving on. New terms are explained as they come up, and in the [glossary](../glossary).
 
 ## Install the prerequisites
 
