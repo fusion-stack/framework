@@ -4,6 +4,8 @@
 mod api;
 mod docs;
 mod seeders;
+#[cfg(test)]
+mod tests;
 mod versioning;
 
 use std::process::ExitCode;
@@ -89,6 +91,10 @@ fn fusion_stack() -> FusionStack {
 }
 
 fn main() -> ExitCode {
+    configure().run()
+}
+
+fn configure() -> laravel::foundation::ApplicationBuilder {
     let api = fusion_stack();
     let provider = api.clone();
 
@@ -168,5 +174,4 @@ fn main() -> ExitCode {
                 });
             });
         })
-        .run()
 }

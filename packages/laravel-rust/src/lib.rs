@@ -46,6 +46,7 @@ pub mod rate_limit;
 pub mod request_id;
 pub mod resources;
 pub mod response_cache;
+pub mod testing;
 mod time;
 #[cfg(feature = "database")]
 pub mod usage;
