@@ -16,7 +16,8 @@ include = ["src/**", "resources/**", "database/**", "tests/**", "build.rs", "REA
 name = "fusion_stack"
 
 [features]
-# Renders the framework's ModelNotFound as a not_found error that does not name the model.
+# ApiQuery, API keys, version usage, webhooks and their migrations and commands, and a not_found
+# error for the framework's ModelNotFound that does not name the model.
 database = ["laravel/database"]
 
 [dependencies]

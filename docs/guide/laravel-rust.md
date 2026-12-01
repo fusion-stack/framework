@@ -18,16 +18,16 @@ The library is named `fusion_stack`. It needs Rust 1.99 or newer and `laravel-ru
 | [Request IDs](../reference/http#every-response) | ✓ | ✓ |
 | [Date-based versioning](../concepts/versioning) and [version changes](../reference/version-changes) | ✓ | ✓ |
 | Deprecation, sunsets and brownouts | ✓ | ✓ |
-| [JSON:API queries](../reference/queries): include, fields, filter, sort, page | ✓ | Planned |
-| [Idempotency](../concepts/idempotency) | ✓ | Planned |
-| [Caching](../concepts/caching) and the response cache | ✓ | Planned |
-| [API keys and scopes](../concepts/authentication) | ✓ | Planned |
-| [Rate limit](../concepts/rate-limiting) tiers and headers | ✓ | Planned |
-| [Webhooks](../concepts/webhooks) | ✓ | Planned |
-| [OpenAPI and the API reference](../concepts/api-reference) | ✓ | Planned |
-| [Console commands](../reference/commands) and [testing helpers](../reference/testing) | ✓ | Planned |
+| [JSON:API queries](../reference/queries): include, fields, filter, sort, page | ✓ | ✓ |
+| [Idempotency](../concepts/idempotency) | ✓ | ✓ |
+| [Caching](../concepts/caching) and the response cache | ✓ | ✓ |
+| [API keys and scopes](../concepts/authentication) | ✓ | ✓ |
+| [Rate limit](../concepts/rate-limiting) tiers and headers | ✓ | ✓ |
+| [Webhooks](../concepts/webhooks) | ✓ | ✓ |
+| [OpenAPI and the API reference](../concepts/api-reference) | ✓ | ✓ |
+| [Console commands](../reference/commands) and [testing helpers](../reference/testing) | ✓ | ✓ |
 
-Until a feature lands, use the framework's own: its `Throttle` middleware, `CacheHeaders`, auth guards and pagination work alongside Fusion Stack.
+Queries, API keys, version usage, webhooks and the database-backed commands need the crate's `database` feature. The [Laravel for Rust reference](../reference/rust/) covers every part of the crate.
 
 ## Setup
 
