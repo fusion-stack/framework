@@ -186,7 +186,7 @@ php artisan tinker --execute="FusionStack\Laravel\Auth\ApiKey::find(2)?->revoke(
 The tests now need keys too. Update `tests/Feature/OrderTest.php`: each request gets a key with the scope it needs, and a new test checks the scopes are enforced:
 
 ::: code-group
-<<< @/tutorial/code/5/OrderTest.php{69-81} [api/tests/Feature/OrderTest.php]
+<<< @/tutorial/code/5/OrderTest.php{68-79} [api/tests/Feature/OrderTest.php]
 :::
 
 ```sh

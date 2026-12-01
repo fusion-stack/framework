@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 // The API reference is generated from the code: these keep it complete and served.
 
 it('describes everything in the API reference', function (): void {

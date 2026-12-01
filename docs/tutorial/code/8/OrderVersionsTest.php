@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Models\Order;
 
 it('shows total from 2027-01-15, and total_cents before', function (): void {

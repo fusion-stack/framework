@@ -100,7 +100,7 @@ Each method takes the class it needs, and Laravel provides it. `index` and `show
 Last, the **routes** connect URLs to the controller. Add the orders line to `routes/api.php`, inside the `v1` group:
 
 ::: code-group
-<<< @/tutorial/code/3/api.php{5,35} [api/routes/api.php]
+<<< @/tutorial/code/3/api.php{3,33} [api/routes/api.php]
 :::
 
 `apiResource` creates the three routes: `GET /v1/orders`, `GET /v1/orders/{order}` and `POST /v1/orders`. Routes in the `fusion-stack` group get the request IDs, errors and the rest of Fusion Stack's behaviour you saw in step 2.

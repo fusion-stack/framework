@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Api\Versions;
 
 use FusionStack\Laravel\Versioning\RequestContext;

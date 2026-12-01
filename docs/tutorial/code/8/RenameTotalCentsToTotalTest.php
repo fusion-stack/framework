@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Api\Versions\RenameTotalCentsToTotal;
 use FusionStack\Laravel\Testing\TransformsVersionChanges;
 

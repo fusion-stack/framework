@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Http\Controllers\InvoiceEmailController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\TeamController;

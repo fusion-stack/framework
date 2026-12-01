@@ -26,7 +26,7 @@ Run from the repository root.
 
 - PHP 8.4+, Laravel 13.x, Pest 5. Dependencies are resolved against PHP 8.4.1 (`config.platform.php`), so do not use syntax or packages that need PHP 8.5 or newer. CI runs PHP 8.4, 8.5 and 8.6.
 - MIT licensed. Each split package carries its own `LICENSE` copy.
-- Every PHP file declares `strict_types`. Pint enforces it.
+- Follow Laravel's conventions: no `declare(strict_types=1)`, and Pint's `laravel` preset for style.
 - When a package feature lands, add or update a playground route so it can be tried by hand.
 
 ## Releases

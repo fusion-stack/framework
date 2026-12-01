@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use FusionStack\Laravel\Webhooks\Signer;
 use FusionStack\Laravel\Webhooks\WebhookEndpoint;
 use Illuminate\Http\Client\Request;

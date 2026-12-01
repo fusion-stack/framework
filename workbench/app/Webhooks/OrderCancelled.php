@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace Workbench\App\Webhooks;
 
 use FusionStack\Laravel\Webhooks\WebhookEvent;

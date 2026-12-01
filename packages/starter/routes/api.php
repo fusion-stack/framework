@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TokenController;
 use Illuminate\Support\Facades\Route;

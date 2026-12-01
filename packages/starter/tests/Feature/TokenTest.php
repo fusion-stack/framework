@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Models\Team;
 use App\Models\User;
 use FusionStack\Laravel\Testing\ApiTestResponse;

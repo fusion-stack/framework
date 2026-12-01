@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 /*
 |--------------------------------------------------------------------------
 | MCP server (merged into config('api.mcp'))

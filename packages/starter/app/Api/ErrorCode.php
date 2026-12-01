@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Api;
 
 use FusionStack\Laravel\Errors\ErrorCode as Contract;

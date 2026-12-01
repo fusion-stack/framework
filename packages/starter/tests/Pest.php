@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use FusionStack\Laravel\Auth\ApiKey;
 use FusionStack\Laravel\Testing\InteractsWithApi;
 use Illuminate\Foundation\Testing\RefreshDatabase;

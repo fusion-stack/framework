@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Models\Team;
 
 it('lists teams for a key with teams:read', function (): void {

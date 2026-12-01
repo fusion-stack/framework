@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
 use FusionStack\Laravel\OpenApi\Changelog;

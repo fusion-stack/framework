@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace Workbench\App\Http\Queries;
 
 use FusionStack\Laravel\Query\ApiQuery;

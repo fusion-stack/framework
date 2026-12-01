@@ -55,7 +55,7 @@ The project sends email to its log file, `storage/logs/laravel.log`, so you can 
 Only paid or shipped orders have an invoice to send. When a client tries to send one for a pending order, it should get an error it can recognise, like the package's own. Add a code to the API's error codes, in `app/Api/ErrorCode.php`:
 
 ::: code-group
-<<< @/tutorial/code/6/ErrorCode.php{19-20,27,35} [api/app/Api/ErrorCode.php]
+<<< @/tutorial/code/6/ErrorCode.php{17-18,24,32} [api/app/Api/ErrorCode.php]
 :::
 
 `409 Conflict` means the request is valid, but the state of the order does not allow it. `#[Description]` explains the code in the API reference, so client developers know to handle it.
@@ -83,7 +83,7 @@ Sending an invoice needs its own scope, `invoices:send`. A program that places o
 Add the two routes inside the `v1` group:
 
 ::: code-group
-<<< @/tutorial/code/6/api.php{5,38-39} [api/routes/api.php]
+<<< @/tutorial/code/6/api.php{3,36-37} [api/routes/api.php]
 :::
 
 ## Try it

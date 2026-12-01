@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Http\Queries;
 
 use App\Models\InvoiceEmail;

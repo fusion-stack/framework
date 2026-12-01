@@ -77,7 +77,7 @@ INFO Registered for 2027-01-15, an unreleased version. Release it with: php arti
 Fill it in:
 
 ::: code-group
-<<< @/tutorial/code/8/RenameTotalCentsToTotal.php{14,17,22,28} [api/app/Api/Versions/RenameTotalCentsToTotal.php]
+<<< @/tutorial/code/8/RenameTotalCentsToTotal.php{12,15,20,26} [api/app/Api/Versions/RenameTotalCentsToTotal.php]
 :::
 
 It works in both directions. A request from an older client is translated **up**, so `total_cents` arrives in your code as `total`. A response is translated **down**, so the older client gets `total_cents` back. `renameAttribute` is one of several helpers, for renames, removals, moved and nested attributes, and changed values.

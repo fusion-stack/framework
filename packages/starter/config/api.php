@@ -1,6 +1,5 @@
 <?php
 
-declare(strict_types=1);
 use App\Api\ErrorCode;
 use FusionStack\Laravel\Auth\Resolvers\ApiKeyResolver;
 use FusionStack\Laravel\Auth\Resolvers\AttributeResolver;

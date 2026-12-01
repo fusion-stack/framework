@@ -38,7 +38,7 @@ Also add it to the main seeder, so the orders come back whenever you rebuild the
 Every collection endpoint in Fusion Stack starts closed: a client can only filter, sort or include what its query class allows. Update the query:
 
 ::: code-group
-<<< @/tutorial/code/4/OrderQuery.php{12-14,19,23,26-32} [api/app/Http/Queries/OrderQuery.php]
+<<< @/tutorial/code/4/OrderQuery.php{10-12,17,21,24-30} [api/app/Http/Queries/OrderQuery.php]
 :::
 
 | Property | What it allows |
@@ -169,7 +169,7 @@ The seeder ran more than once, which adds the teams and orders again. To start a
 Add tests for a combined filter and sort, an include and a refused request, to `tests/Feature/OrderTest.php`:
 
 ::: code-group
-<<< @/tutorial/code/4/OrderTest.php{45-68} [api/tests/Feature/OrderTest.php]
+<<< @/tutorial/code/4/OrderTest.php{43-66} [api/tests/Feature/OrderTest.php]
 :::
 
 ```sh

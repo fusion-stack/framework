@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 namespace Workbench\Database\Seeders;
 
 use FusionStack\Laravel\Auth\ApiKey;

@@ -1,7 +1,5 @@
 <?php
 
-declare(strict_types=1);
-
 use App\Mail\InvoiceMail;
 use App\Models\InvoiceEmail;
 use App\Models\Order;
