@@ -109,7 +109,7 @@ The API reference page, with a switcher between the released versions that are n
 | `path` | `'docs'` | Where to serve it. The OpenAPI document is at `{path}/openapi.json`. |
 | `middleware` | `[]` | The route's middleware. It is public by default; add `['web', 'auth']` for a private API. |
 | `renderer` | `'scalar'` | `scalar` or `redoc`. |
-| `scalar` | jsDelivr | The Scalar script's `url`, and a `config` passed to `Scalar.createApiReference`, such as `['theme' => 'purple']`. |
+| `scalar` | jsDelivr | The Scalar script's `url`, and a `config` passed to `Scalar.createApiReference`, such as `['theme' => 'purple']`. Without a `theme` or `customCss`, the reference uses Fusion Stack's colours. Scalar's developer toolbar (`showDeveloperTools`) and AI assistant (`agent`) are off unless you set them. |
 | `redoc` | redoc.ly | The Redoc script's `url`. |
 | `lint` | `'warn'` | What `api:docs:lint` does when something has no description: `warn` lists it, `fail` also exits with an error. |
 
