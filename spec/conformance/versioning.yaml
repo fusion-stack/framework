@@ -1,0 +1,124 @@
+# Api-Version against the playground's versions: 2025-12-01 (retired), 2026-06-01 (default,
+# deprecated) and 2026-11-30.atlas (latest). The atlas version renames customers' `name` to
+# `full_name`, adds GET /v1/customers/{id}/orders, removes GET /v1/orders/{id}/summary, makes
+# GET /v1/orders/{id}/receipt unavailable to older versions and freezes the old invoice action.
+
+- name: a request without a header gets the default version
+  request: { method: GET, path: /v1/orders/1 }
+  response:
+    status: 200
+    headers: { Api-Version: 2026-06-01 }
+
+- name: the named version is echoed
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { Api-Version: 2026-11-30.atlas }
+
+- name: a date alone finds the named version on that date
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-11-30 } }
+  response:
+    status: 200
+    headers: { Api-Version: 2026-11-30.atlas }
+
+- name: an unknown version is an invalid_api_version error
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 1999-01-01 } }
+  response:
+    status: 400
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      errors:
+        - status: "400"
+          code: invalid_api_version
+          title: Invalid API version
+          detail: "[1999-01-01] is not a version of this API. The latest version is 2026-11-30.atlas."
+          meta: { latest_version: 2026-11-30.atlas }
+
+- name: an impossible date is an invalid_api_version error
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-02-30 } }
+  response:
+    status: 400
+    json: { errors: [{ code: invalid_api_version }] }
+
+- name: a known date with the wrong release name is an invalid_api_version error
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-06-01.atlas } }
+  response:
+    status: 400
+    json: { errors: [{ code: invalid_api_version }] }
+
+- name: a retired version is an api_version_retired error linking to the upgrade guide
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2025-12-01 } }
+  response:
+    status: 410
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      errors:
+        - status: "410"
+          code: api_version_retired
+          title: API version retired
+          detail: API version 2025-12-01 has been retired. Upgrade to 2026-11-30.atlas.
+          links: { about: https://fusion-stack.dev/upgrading }
+          meta: { latest_version: 2026-11-30.atlas }
+
+- name: older versions see a renamed field under its old name
+  request: { method: GET, path: /v1/customers/1, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 200
+    json: { data: { type: customers, attributes: { name: '/./', full_name: $absent } } }
+
+- name: the latest version sees the renamed field
+  request: { method: GET, path: /v1/customers/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json: { data: { type: customers, attributes: { full_name: '/./', name: $absent } } }
+
+- name: an endpoint added in a newer version is not found for older versions
+  request: { method: GET, path: /v1/customers/1/orders, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 404
+    headers: { Api-Version: 2026-06-01 }
+    json: { errors: [{ code: not_found }] }
+
+- name: an endpoint removed in a newer version still works for older versions
+  request: { method: GET, path: /v1/orders/1/summary, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 200
+    json: { reference: '/^ORD-/' }
+
+- name: an endpoint removed in a newer version is not found for that version
+  request: { method: GET, path: /v1/orders/1/summary, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 404
+    headers: { Api-Version: 2026-11-30.atlas }
+    json: { errors: [{ code: not_found }] }
+
+- name: an endpoint made unavailable to older versions is an endpoint_unavailable_for_version error
+  request: { method: GET, path: /v1/orders/1/receipt, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 410
+    json:
+      errors:
+        - status: "410"
+          code: endpoint_unavailable_for_version
+          title: Endpoint unavailable for this API version
+          detail: GET /v1/orders/1/receipt is not available in API version 2026-06-01. Upgrade to 2026-11-30.atlas or later to use it.
+          links: { about: https://fusion-stack.dev/upgrading }
+          meta: { minimum_version: 2026-11-30.atlas, latest_version: 2026-11-30.atlas }
+
+- name: the same endpoint works for the version that introduced it
+  request: { method: GET, path: /v1/orders/1/receipt, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json: { reference: '/^ORD-/' }
+
+- name: older versions are served by the frozen legacy action
+  request: { method: GET, path: /v1/orders/1/invoice, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 200
+    json: { served_by: legacy controller, amount_cents: '/^\d+$/' }
+
+- name: the latest version is served by the current action
+  request: { method: GET, path: /v1/orders/1/invoice, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json: { served_by: current route, lines: [{ description: Order total }] }

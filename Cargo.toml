@@ -1,0 +1,6 @@
+# The Rust side of the monorepo, as the root composer.json is for PHP: the Laravel for Rust package
+# and the playground that uses it by path. The package crates must not inherit settings from this
+# workspace (no `workspace = true` keys), so they still build on their own.
+[workspace]
+resolver = "3"
+members = ["packages/laravel-rust", "workbench/rust"]

@@ -7,6 +7,7 @@ export { flatten, isJsonApiDocument } from './document.js';
 export type { JsonApiDocument, Relationship, Resource, ResourceIdentifier, ResourceObject } from './document.js';
 export { ApiError, NetworkError } from './errors.js';
 export type { ErrorObject } from './errors.js';
+export type { FusionStackErrorCode } from './error-codes.js';
 export { Query, query } from './query.js';
 export type { AnyQuery, CursorPage, OffsetPage, Operator, QuerySpec } from './query.js';
 export { signWebhook, verifyWebhook, WEBHOOK_SIGNATURE_HEADER } from './webhooks.js';

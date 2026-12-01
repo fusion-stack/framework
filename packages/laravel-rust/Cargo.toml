@@ -1,0 +1,19 @@
+[package]
+name = "fusion-stack-laravel-rust"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "Fusion Stack for Laravel for Rust: versioned, documented JSON APIs with standard errors"
+repository = "https://github.com/fusion-stack/framework"
+homepage = "https://fusion-stack.dev"
+readme = "README.md"
+keywords = ["laravel", "api", "openapi", "versioning"]
+categories = ["web-programming::http-server"]
+include = ["src/**", "resources/**", "README.md", "LICENSE"]
+
+[lib]
+name = "fusion_stack"
+
+[dependencies]
+laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false }

@@ -3,6 +3,7 @@
   "private": true,
   "description": "Fusion Stack development monorepo: npm workspaces for the JS packages and docs.",
   "workspaces": [
+    "spec",
     "packages/sdk-ts",
     "packages/nuxt",
     "packages/create",
@@ -18,6 +19,8 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "docs:dev": "npm run dev --workspace docs",
-    "docs:build": "npm run build --workspace docs"
+    "docs:build": "npm run build --workspace docs",
+    "spec:sync": "npm run sync -w spec",
+    "spec:sync:check": "npm run sync:check -w spec"
   }
 }
