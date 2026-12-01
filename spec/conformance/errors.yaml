@@ -1,0 +1,57 @@
+# Error documents. Every error is sent as application/vnd.api+json with an `errors` list; the runner
+# also checks that each error's meta.request_id equals the X-Request-Id header.
+
+- name: an unknown route is a not_found error
+  request: { method: GET, path: /v1/no-such-route }
+  response:
+    status: 404
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      errors:
+        - { status: "404", code: not_found, title: Not Found, detail: The route v1/no-such-route could not be found. }
+
+- name: a missing record is a not_found error that does not name the model
+  request: { method: GET, path: /v1/orders/999999, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 404
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      errors:
+        - { status: "404", code: not_found, title: Not Found, detail: The requested resource could not be found. }
+
+- name: an unsupported method is a method_not_allowed error listing the allowed methods
+  request: { method: DELETE, path: /v1/orders/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 405
+    headers: { Content-Type: application/vnd.api+json, Allow: "GET, HEAD" }
+    json:
+      errors:
+        - { status: "405", code: method_not_allowed, title: Method Not Allowed }
+
+- name: invalid input is a validation_failed error pointing at the field, without naming it
+  request:
+    method: POST
+    path: /v1/orders/1/resend-confirmation
+    headers: { Api-Version: 2026-11-30.atlas }
+    json: { email: not-an-email }
+  response:
+    status: 422
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      errors:
+        - status: "422"
+          code: validation_failed
+          title: Validation failed
+          detail: This field must be a valid email address.
+          source: { pointer: /email }
+
+- name: valid input to the same action is accepted
+  request:
+    method: POST
+    path: /v1/orders/1/resend-confirmation
+    headers: { Api-Version: 2026-11-30.atlas }
+    json: {}
+  response:
+    status: 202
+    headers: { Location: '/\/v1\/orders\/1$/' }
+    json: { status: queued, to: customer@example.test }

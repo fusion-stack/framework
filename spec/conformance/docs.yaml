@@ -1,0 +1,44 @@
+# The API reference at /docs: each offered version's OpenAPI document, with a link to the
+# changelog, and the changelog page. Retired versions are not offered.
+
+- name: the reference lists each offered version's document
+  request: { method: GET, path: /docs }
+  response:
+    status: 200
+    headers: { Content-Type: /^text\/html/ }
+    json: '/"url":"[^"]*\/docs\/openapi.json\?version=2026-11-30.atlas","default":true/'
+
+- name: the reference's document is the latest version by default, linking to the changelog
+  request: { method: GET, path: /docs/openapi.json }
+  response:
+    status: 200
+    headers: { Content-Type: application/json }
+    json:
+      openapi: 3.1.0
+      info:
+        version: 2026-11-30.atlas
+        description: '/^\[Changelog\]\(http[^)]*\/docs\/changelog\): what changed in each version\.$/'
+
+- name: an older offered version has its own document
+  request: { method: GET, path: '/docs/openapi.json?version=2026-06-01' }
+  response:
+    status: 200
+    json:
+      info: { version: 2026-06-01 }
+
+- name: a retired version is not offered
+  request: { method: GET, path: '/docs/openapi.json?version=2025-12-01' }
+  response:
+    status: 404
+    json:
+      errors:
+        - status: "404"
+          code: not_found
+          detail: The docs do not offer API version [2025-12-01].
+
+- name: the changelog lists each version's breaking changes, newest first
+  request: { method: GET, path: /docs/changelog }
+  response:
+    status: 200
+    headers: { Content-Type: /^text\/html/ }
+    json: '/<h2>2026-11-30.atlas<\/h2>\n<p><em>Latest.<\/em><\/p>\n<ul>\n<li>customer.name renamed to customer.full_name<\/li>[\s\S]*<h2>2025-12-01<\/h2>\n<p><em>Retired.<\/em><\/p>\n<p>The first version.<\/p>/'

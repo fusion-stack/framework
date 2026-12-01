@@ -20,11 +20,11 @@ A change that could make an existing client fail, such as renaming or removing a
 
 ## Cache key
 
-A string that identifies what a request asks for, built by `CacheKey` from its method, path, pinned version, client and query parameters, so cached data is never served to the wrong caller. See [caching](./concepts/caching#cache-keys).
+A string that identifies what a request asks for, built by `CacheKey` (`response_cache::cache_key` in Rust) from its method, path, pinned version, client and query parameters, so cached data is never served to the wrong caller. See [caching](./concepts/caching#cache-keys).
 
 ## Client
 
-Whoever is calling the API: an API key, a Sanctum token, or a user from another guard. In code it is an `ApiClient`, which holds the caller's ID, scopes, pinned version and rate limit tier. See [authentication](./concepts/authentication).
+Whoever is calling the API: an API key, a Sanctum token, or a user from another guard. In code, in both PHP and Rust, it is an `ApiClient`, which holds the caller's ID, scopes, pinned version and rate limit tier. See [authentication](./concepts/authentication).
 
 ## Conditional request
 
@@ -52,7 +52,7 @@ The attributes and relationships a client asks for, such as `fields[orders]=refe
 
 ## Guard
 
-Laravel's name for a way of authenticating a request, such as API keys, Sanctum tokens or Firebase ID tokens. Fusion Stack tries the guards in `api.auth.guards` in order. See [other guards](./concepts/authentication#other-guards).
+Laravel's name for a way of authenticating a request, such as API keys, Sanctum tokens or Firebase ID tokens. Fusion Stack tries the guards in `api.auth.guards` in order. Laravel for Rust has no guards: a client resolver set with `Config::client_resolver` does the same job. See [other guards](./concepts/authentication#other-guards).
 
 ## Idempotency key
 
@@ -68,7 +68,7 @@ A standard shape for JSON APIs: every resource has an `id`, a `type`, `attribute
 
 ## MCP
 
-The Model Context Protocol, which lets AI clients such as Claude call tools. `fusion-stack/mcp` exposes the endpoints you choose as MCP tools. See [MCP server](./guide/mcp).
+The Model Context Protocol, which lets AI clients such as Claude call tools. `fusion-stack/mcp` exposes the endpoints you choose as MCP tools. It is PHP only; the Rust crate has no MCP server. See [MCP server](./guide/mcp).
 
 ## OpenAPI
 
@@ -88,11 +88,11 @@ An optional label after a version's date, such as `atlas` in `2027-01-15.atlas`.
 
 ## Resource
 
-One thing the API serves, such as an order, with its `id`, `type`, attributes and relationships. In code, a `JsonApiResource` class says what a model shows. See [resources](./concepts/json-api#resources).
+One thing the API serves, such as an order, with its `id`, `type`, attributes and relationships. In code, a `JsonApiResource` class says what a model shows, or in Rust a `Resource` registered with `Config::resource`. See [resources](./concepts/json-api#resources).
 
 ## Response cache
 
-Responses kept on the server for endpoints marked `#[CacheResponse]`, so repeated requests skip the controller. See [response cache](./concepts/caching#response-cache).
+Responses kept on the server for endpoints marked `#[CacheResponse]` (the `CacheResponse` middleware in Rust), so repeated requests skip the controller. See [response cache](./concepts/caching#response-cache).
 
 ## Retired version
 
@@ -108,7 +108,7 @@ The date a deprecated API version will be retired, sent in the `Sunset` header. 
 
 ## Version change
 
-A class describing one breaking change: how to migrate requests from older clients up to the latest version, and responses back down. Your code only implements the latest version. See [version changes](./concepts/versioning#version-changes).
+A class (in Rust, a type implementing `VersionChange`) describing one breaking change: how to migrate requests from older clients up to the latest version, and responses back down. Your code only implements the latest version. See [version changes](./concepts/versioning#version-changes).
 
 ## Webhook
 

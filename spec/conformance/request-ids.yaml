@@ -1,0 +1,38 @@
+# X-Request-Id: a valid incoming ID (1 to 128 of A-Z a-z 0-9 . _ : -) is kept; anything else is
+# replaced with req_ and a lowercase ULID. Errors repeat the ID in meta.request_id.
+
+- name: a response without an incoming ID gets a generated one
+  request: { method: GET, path: /v1/orders/1 }
+  response:
+    status: 200
+    headers: { X-Request-Id: '/^req_[0-9a-hjkmnp-tv-z]{26}$/' }
+
+- name: a valid incoming ID is kept
+  request: { method: GET, path: /v1/orders/1, headers: { X-Request-Id: client.abc-123:7_x } }
+  response:
+    status: 200
+    headers: { X-Request-Id: client.abc-123:7_x }
+
+- name: an invalid incoming ID is replaced
+  request: { method: GET, path: /v1/orders/1, headers: { X-Request-Id: has spaces! } }
+  response:
+    status: 200
+    headers: { X-Request-Id: '/^req_[0-9a-hjkmnp-tv-z]{26}$/' }
+
+- name: an error carries the kept ID in its meta
+  request: { method: GET, path: /v1/no-such-route, headers: { X-Request-Id: trace-42 } }
+  response:
+    status: 404
+    headers: { X-Request-Id: trace-42 }
+    json:
+      errors:
+        - { code: not_found, meta: { request_id: trace-42 } }
+
+- name: an error before version resolution still carries a generated ID
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 1999-01-01 } }
+  response:
+    status: 400
+    headers: { X-Request-Id: '/^req_/' }
+    json:
+      errors:
+        - { code: invalid_api_version, meta: { request_id: '/^req_/' } }

@@ -8,7 +8,7 @@ parameters:
         - packages/laravel/config
         - packages/mcp/src
         - packages/mcp/config
-        - workbench/app
+        - workbench/php/app
     ignoreErrors:
         # A testing trait for package users; the package's own tests use it, and PHPStan does not analyse them.
         -

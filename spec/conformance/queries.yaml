@@ -1,0 +1,313 @@
+# JSON:API queries: include, fields, filter, sort and page. In the playground, orders use cursor
+# pagination, newest first, and may include their customer; customers use offset pagination with a
+# total and may include their orders. The cases rely only on the seed data's shape: 5 customers
+# with 3 orders each, order 1 shipped and order 2 pending. Requests use the latest version, so
+# names are the latest ones.
+
+- name: an order is a JSON:API resource
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { Content-Type: application/vnd.api+json }
+    json:
+      data:
+        id: "1"
+        type: orders
+        attributes:
+          reference: '/^ORD-[A-Z0-9]{8}$/'
+          status: shipped
+          total_cents: '/^\d+$/'
+          currency: GBP
+          created_at: '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/'
+        relationships: $absent
+      included: $absent
+
+- name: a missing record is not_found without naming the model
+  request: { method: GET, path: /v1/orders/999999, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 404
+    json:
+      errors:
+        - { status: "404", code: not_found, title: Not Found, detail: The requested resource could not be found. }
+
+- name: sparse fieldsets keep only the listed attributes
+  request: { method: GET, path: '/v1/orders/1?fields[orders]=status', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { attributes: { status: shipped, reference: $absent, total_cents: $absent } }
+
+- name: an included relationship adds linkage and included resources
+  request: { method: GET, path: '/v1/orders/1?include=customer&fields[customers]=email', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data:
+        relationships: { customer: { data: { id: "1", type: customers } } }
+      included:
+        - { id: "1", type: customers, attributes: { email: '/@/', full_name: $absent } }
+
+- name: a has-many include lists every related resource
+  request: { method: GET, path: '/v1/customers/2?include=orders&fields[orders]=status', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data:
+        relationships:
+          orders:
+            data: { $each: { type: orders, id: '/^\d+$/' } }
+      included: { $each: { type: orders, attributes: { status: '/^(pending|paid|shipped|cancelled)$/', reference: $absent } } }
+
+- name: a sparse fieldset does not hide an included relationship
+  request: { method: GET, path: '/v1/orders/1?include=customer&fields[orders]=status', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { relationships: { customer: { data: { type: customers } } } }
+
+- name: an empty include is ignored
+  request: { method: GET, path: '/v1/orders/1?include=', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+
+- name: an unknown include is an invalid_include error
+  request: { method: GET, path: '/v1/orders?include=lines', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { status: "400", code: invalid_include, title: Invalid include, detail: "[lines] cannot be included. Available: customer.", source: { parameter: include } }
+
+- name: a nested include must be listed itself
+  request: { method: GET, path: '/v1/orders?include=customer.orders', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_include, detail: "[customer.orders] cannot be included. Available: customer.", source: { parameter: include } }
+
+- name: a fieldset for an unknown type is an invalid_fieldset error
+  request: { method: GET, path: '/v1/orders?fields[widgets]=a', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { status: "400", code: invalid_fieldset, title: Invalid sparse fieldset, detail: "[widgets] has no fields to select. Available: orders, customers.", source: { parameter: "fields[widgets]" } }
+
+- name: an unknown field is an invalid_fieldset error
+  request: { method: GET, path: '/v1/orders?fields[orders]=nope', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_fieldset, detail: "[nope] is not a field of orders. Available: reference, status, total_cents, currency, created_at, customer.", source: { parameter: "fields[orders]" } }
+
+- name: fields must name a type
+  request: { method: GET, path: '/v1/orders?fields=x', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_fieldset, detail: "Use fields[type]=a,b.", source: { parameter: fields } }
+
+- name: an empty fieldset is an invalid_fieldset error
+  request: { method: GET, path: '/v1/orders?fields[orders]=', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_fieldset, detail: "Use fields[type]=a,b.", source: { parameter: "fields[orders]" } }
+
+- name: filters narrow the results
+  request: { method: GET, path: '/v1/orders?filter[status]=shipped&fields[orders]=status&page[size]=100', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { $each: { type: orders, attributes: { status: shipped } } }
+
+- name: an in filter takes a list
+  request: { method: GET, path: '/v1/orders?filter[status][in]=paid,pending&fields[orders]=status&page[size]=100', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { $each: { attributes: { status: '/^(paid|pending)$/' } } }
+
+- name: a filter that matches nothing returns an empty page
+  request: { method: GET, path: '/v1/customers?filter[email]=nobody@example.invalid', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: []
+      links: { prev: null, next: null, first: '/\/v1\/customers\?filter%5Bemail%5D=nobody%40example.invalid&page%5Bsize%5D=25&page%5Bnumber%5D=1$/', last: '/page%5Bnumber%5D=1$/' }
+      meta: { page: { number: 1, size: 25, total: 0 } }
+
+- name: an unknown filter is an invalid_filter error
+  request: { method: GET, path: '/v1/orders?filter[nope]=1', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { status: "400", code: invalid_filter, title: Invalid filter, detail: "[nope] is not a filter. Available: status, total_cents, currency, search.", source: { parameter: "filter[nope]" } }
+
+- name: an operator the filter does not allow is an invalid_filter error
+  request: { method: GET, path: '/v1/orders?filter[status][gt]=1', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_filter, detail: "[status] does not support [gt]. Available: eq, in.", source: { parameter: "filter[status][gt]" } }
+
+- name: filter must name a filter
+  request: { method: GET, path: '/v1/orders?filter=x', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_filter, detail: "Use filter[name]=value.", source: { parameter: filter } }
+
+- name: a sort on an unlisted field is an invalid_sort error
+  request: { method: GET, path: '/v1/orders?sort=nope', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { status: "400", code: invalid_sort, title: Invalid sort, detail: "Results cannot be sorted by [nope]. Available: created_at, total_cents, reference.", source: { parameter: sort } }
+
+- name: sort must be a list
+  request: { method: GET, path: '/v1/orders?sort[]=x', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_sort, detail: "Use sort=a,-b.", source: { parameter: sort } }
+
+- name: cursor pages have first and next links and their size
+  request: { method: GET, path: '/v1/orders?sort=total_cents&fields[orders]=total_cents&page[size]=2', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { $each: { type: orders }, $length: 2 }
+      links:
+        first: '/\/v1\/orders\?sort=total_cents&fields%5Borders%5D=total_cents&page%5Bsize%5D=2$/'
+        prev: null
+        next: '/\/v1\/orders\?sort=total_cents&fields%5Borders%5D=total_cents&page%5Bsize%5D=2&page%5Bafter%5D=[A-Za-z0-9_-]+$/'
+      meta: { page: { size: 2 } }
+
+- name: following cursor links pages forwards and back
+  steps:
+    - request: { method: GET, path: '/v1/orders?sort=reference&fields[orders]=reference&page[size]=1', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, json: { links: { prev: null } } }
+      capture: { first: 'json:data.0.id', next: 'json:links.next' }
+    - request: { method: GET, path: '{{next}}', headers: { Api-Version: 2026-11-30.atlas } }
+      response:
+        status: 200
+        json:
+          data: { $each: { type: orders }, $length: 1 }
+          links: { prev: '/page%5Bbefore%5D=[A-Za-z0-9_-]+$/', next: '/page%5Bafter%5D=/' }
+      capture: { prev: 'json:links.prev' }
+    - request: { method: GET, path: '{{prev}}', headers: { Api-Version: 2026-11-30.atlas } }
+      response:
+        status: 200
+        json:
+          data: [{ id: '{{first}}' }]
+          links: { prev: null, next: '/page%5Bafter%5D=/' }
+
+- name: offset pages have first, prev, next and last links and a total
+  request: { method: GET, path: '/v1/customers?page[size]=2&page[number]=2&fields[customers]=email', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { $each: { type: customers }, $length: 2 }
+      links:
+        first: '/\/v1\/customers\?fields%5Bcustomers%5D=email&page%5Bsize%5D=2&page%5Bnumber%5D=1$/'
+        prev: '/page%5Bnumber%5D=1$/'
+        next: '/page%5Bnumber%5D=3$/'
+        last: '/page%5Bnumber%5D=3$/'
+      meta: { page: { number: 2, size: 2, total: 5 } }
+
+- name: the last offset page has no next link
+  request: { method: GET, path: '/v1/customers?page[size]=2&page[number]=3', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    json:
+      data: { $length: 1, $each: { type: customers } }
+      links: { next: null, prev: '/page%5Bnumber%5D=2$/' }
+
+- name: a page parameter of the other pagination style is an invalid_page error
+  request: { method: GET, path: '/v1/orders?page[number]=2', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { status: "400", code: invalid_page, title: Invalid page parameter, detail: "[number] is not a page parameter here. Available: size, after, before.", source: { parameter: "page[number]" } }
+
+- name: offset pages reject cursors
+  request: { method: GET, path: '/v1/customers?page[after]=x', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "[after] is not a page parameter here. Available: size, number.", source: { parameter: "page[after]" } }
+
+- name: a page size above the maximum is an invalid_page error
+  request: { method: GET, path: '/v1/orders?page[size]=101', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "The page size must be a whole number from 1 to 100.", source: { parameter: "page[size]" } }
+
+- name: a page size of zero is an invalid_page error
+  request: { method: GET, path: '/v1/orders?page[size]=0', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "The page size must be a whole number from 1 to 100.", source: { parameter: "page[size]" } }
+
+- name: a page number of zero is an invalid_page error
+  request: { method: GET, path: '/v1/customers?page[number]=0', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "The page number must be a whole number from 1.", source: { parameter: "page[number]" } }
+
+- name: a cursor that does not decode is an invalid_page error
+  request: { method: GET, path: '/v1/orders?page[after]=zzz', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "The cursor is not valid. Use the links from a previous response.", source: { parameter: "page[after]" } }
+
+- name: page after and before together is an invalid_page error
+  request: { method: GET, path: '/v1/orders?page[after]=a&page[before]=b', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "Use page[after] or page[before], not both.", source: { parameter: "page[before]" } }
+
+- name: page must name its parameters
+  request: { method: GET, path: '/v1/orders?page=3', headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_page, detail: "Use page[size] and page[after] or page[before].", source: { parameter: page } }
+
+- name: an older version filters, sorts and selects fields by its own names
+  request: { method: GET, path: '/v1/customers?fields[customers]=name&sort=-name&page[size]=1', headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 200
+    json:
+      data: [{ type: customers, attributes: { name: '/./', full_name: $absent, email: $absent } }]
+
+- name: errors name fields the way the client's version does
+  request: { method: GET, path: '/v1/customers?sort=nope', headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 400
+    json:
+      errors:
+        - { code: invalid_sort, detail: "Results cannot be sorted by [nope]. Available: name, created_at.", source: { parameter: sort } }

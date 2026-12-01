@@ -14,4 +14,6 @@ Every building block of Fusion Stack, with its options and defaults. To learn ho
 | [Artisan commands](./commands) | Every `api:` command and its options. |
 | [Testing helpers](./testing) | `InteractsWithApi`, the response assertions and version change tests. |
 
+Every page has a Laravel for Rust counterpart in the [Laravel for Rust reference](./rust/), with the same sections.
+
 CI checks that these pages cover every command, error code, attribute, config key, helper and header in the packages.

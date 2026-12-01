@@ -92,6 +92,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Each package ships its own copy of spec/error-codes.json, since packages are split out.
+      - name: Packages' copies of the shared spec are up to date
+        run: npm run spec:sync:check
       # Build first: @fusion-stack/nuxt typechecks and tests against @fusion-stack/client's dist.
       - run: npm run build
       - run: npm run typecheck
@@ -107,6 +110,96 @@ jobs:
               exit 1
             fi
           done
+
+  conformance-php:
+    name: Conformance (PHP playground)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Serve the playground
+        run: |
+          composer build --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 vendor/bin/testbench serve --port=8000 --no-reload > /tmp/playground.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:8000/up >/dev/null && exit 0; sleep 1; done
+          cat /tmp/playground.log; exit 1
+      # The HTTP cases in spec/conformance, which every server package must pass.
+      - run: npm test -w spec
+        env:
+          FUSION_STACK_CONFORMANCE_URL: http://localhost:8000
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # rust-toolchain.toml pins 1.99.0, the oldest Rust that Laravel for Rust supports.
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      # The framework's database code needs a driver, which apps choose; SQLite stands in here.
+      - name: The database feature
+        run: |
+          cargo clippy -p fusion-stack-laravel-rust --all-targets -- -D warnings
+          cargo clippy -p fusion-stack-laravel-rust --all-targets --features database,laravel/database-sqlite -- -D warnings
+          cargo test -p fusion-stack-laravel-rust --features database,laravel/database-sqlite
+      # The crate is published from its own folder, so it must package without the workspace.
+      - name: Crate packages on its own
+        run: cargo package -p fusion-stack-laravel-rust --allow-dirty --no-verify
+
+  conformance-rust:
+    name: Conformance (Rust playground)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Serve the playground
+        run: |
+          cargo build -p fusion-stack-playground
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false QUEUE_CONNECTION=sync
+          export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc"
+          target/debug/fusion-stack-playground migrate:fresh --seed --force
+          target/debug/fusion-stack-playground serve --port 8010 > /tmp/playground.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:8010/up >/dev/null && exit 0; sleep 1; done
+          cat /tmp/playground.log; exit 1
+      # The same cases the PHP playground passes.
+      - run: npm test -w spec
+        env:
+          FUSION_STACK_CONFORMANCE_URL: http://localhost:8010
+      # The console commands, against the same database.
+      - name: Console commands
+        run: |
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" QUEUE_CONNECTION=sync
+          export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc"
+          app=target/debug/fusion-stack-playground
+          $app api:version:list
+          $app api:version:usage
+          $app api:docs:lint
+          diff <($app api:changelog) <(curl -sf localhost:8010/changelog.md)
+          $app api:openapi --api-version=2026-06-01 --output /tmp/openapi.json
+          id=$($app api:key:create "CI key" --scope 'orders:*' 2>&1 | sed -nE 's/.*API key ([0-9]+)\..*/\1/p')
+          $app api:key:pin "$id" 2026-06-01
+          $app api:webhook:create https://example.org/hook --event 'order.*'
 
   tutorial:
     name: Tutorial

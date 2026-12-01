@@ -1,0 +1,89 @@
+# Idempotency keys: a POST, PATCH or DELETE with an Idempotency-Key runs once, and retries get the
+# stored response with Idempotent-Replayed: true. Keys are kept for a day, so a first request may
+# already be a replay of an earlier run; only the retry's replay header is checked.
+
+- name: a retry with the same key replays the first response
+  steps:
+    - request:
+        method: POST
+        path: /v1/orders
+        headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-create-order }
+        json:
+          data:
+            type: orders
+            attributes: { total_cents: 990, currency: eur }
+            relationships: { customer: { data: { type: customers, id: '2' } } }
+      response: { status: 201 }
+      capture: { id: 'json:data.id', reference: 'json:data.attributes.reference' }
+    - request:
+        method: POST
+        path: /v1/orders
+        headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-create-order }
+        json:
+          data:
+            type: orders
+            attributes: { total_cents: 990, currency: eur }
+            relationships: { customer: { data: { type: customers, id: '2' } } }
+      response:
+        status: 201
+        headers: { Idempotent-Replayed: 'true', X-Request-Id: '/^req_/' }
+        json: { data: { id: '{{id}}', attributes: { reference: '{{reference}}' } } }
+
+- name: a 4xx response is replayed too
+  steps:
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-invalid-order }, json: {} }
+      response: { status: 422 }
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-invalid-order }, json: {} }
+      response:
+        status: 422
+        headers: { Idempotent-Replayed: 'true' }
+        json: { errors: { $each: { code: validation_failed } } }
+
+- name: a key reused for a different request is rejected
+  steps:
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-reused-key }, json: {} }
+      response: { status: 422 }
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-reused-key }, json: { data: { type: orders } } }
+      response:
+        status: 422
+        headers: { Idempotent-Replayed: $absent }
+        json:
+          errors:
+            - status: '422'
+              code: idempotency_key_mismatch
+              title: Idempotency key reused
+              detail: This Idempotency-Key was used for a different request. Use a new key for each new request.
+              source: { header: Idempotency-Key }
+
+- name: the pinned version is part of the request
+  steps:
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-version-key }, json: {} }
+      response: { status: 422 }
+    - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-06-01, Idempotency-Key: conformance-version-key }, json: {} }
+      response: { status: 422, headers: { Api-Version: 2026-06-01 }, json: { errors: [{ code: idempotency_key_mismatch }] } }
+
+- name: a key longer than 255 characters is invalid
+  request:
+    method: POST
+    path: /v1/orders
+    headers:
+      Api-Version: 2026-11-30.atlas
+      Idempotency-Key: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    json: {}
+  response:
+    status: 400
+    headers: { Api-Version: 2026-11-30.atlas }
+    json:
+      errors:
+        - status: '400'
+          code: invalid_idempotency_key
+          title: Invalid idempotency key
+          detail: Use a unique value of up to 255 characters, such as a UUID.
+          source: { header: Idempotency-Key }
+
+- name: GET ignores the key
+  steps:
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-get } }
+      response: { status: 200 }
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-get } }
+      response: { status: 200, headers: { Idempotent-Replayed: $absent } }

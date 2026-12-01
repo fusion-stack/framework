@@ -1,7 +1,9 @@
 <?php
 
+use FusionStack\Laravel\Errors\ApiErrorCode;
 use FusionStack\Laravel\Errors\ApiException;
 use FusionStack\Laravel\Errors\ErrorCode;
+use FusionStack\Laravel\OpenApi\Description;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\Model;
@@ -200,3 +202,17 @@ it('leaves field names out of validation messages', function (array $rules, arra
     'custom attribute name' => [['email' => 'required'], [], ['email' => 'email address'], 'This field is required.'],
     '"the selected" rule, nested field' => [['data.attributes.status' => 'in:active,archived'], ['data' => ['attributes' => ['status' => 'done']]], [], 'This field is invalid.'],
 ]);
+
+it('sends the error codes, statuses, titles, descriptions and fallbacks of the shared error table', function (): void {
+    $table = json_decode((string) file_get_contents(__DIR__.'/../../resources/error-codes.json'), true, flags: JSON_THROW_ON_ERROR);
+
+    // Descriptions are #[Description] attributes in PHP, for the OpenAPI document; the table keeps
+    // them too, for packages without attributes.
+    expect(array_map(fn (ApiErrorCode $code): array => ['code' => $code->value, 'status' => $code->status(), 'title' => $code->title(), 'description' => Description::of($code)], ApiErrorCode::cases()))
+        ->toBe($table['codes']);
+
+    foreach ([400, 401, 403, 404, 405, 409, 410, 418, 422, 429, 500, 502, 503] as $status) {
+        $expected = $table['fallbacks'][(string) $status] ?? ($status >= 500 ? $table['fallbacks']['server'] : $table['fallbacks']['default']);
+        expect(ApiErrorCode::forStatus($status)->value)->toBe($expected, "status {$status}");
+    }
+});

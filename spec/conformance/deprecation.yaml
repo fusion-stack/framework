@@ -1,0 +1,30 @@
+# Responses for a deprecated version carry Deprecation (RFC 9745, an @ Unix timestamp), Sunset
+# (RFC 8594, an HTTP date) and a Link to the changelog. In the playground, 2026-06-01 is deprecated
+# since 2026-11-30 with a sunset of 2027-06-01.
+
+- name: a deprecated version's responses carry the deprecation headers
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 200
+    headers:
+      Deprecation: "@1795996800"
+      Sunset: Tue, 01 Jun 2027 00:00:00 GMT
+      Link: <https://fusion-stack.dev/changelog>; rel="deprecation"; type="text/html"
+
+- name: requests without a header get the default version's deprecation headers
+  request: { method: GET, path: /v1/orders/1 }
+  response:
+    status: 200
+    headers: { Deprecation: "@1795996800" }
+
+- name: errors for a deprecated version carry the deprecation headers too
+  request: { method: GET, path: /v1/orders/1/receipt, headers: { Api-Version: 2026-06-01 } }
+  response:
+    status: 410
+    headers: { Deprecation: "@1795996800", Sunset: "Tue, 01 Jun 2027 00:00:00 GMT" }
+
+- name: the latest version has no deprecation headers
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { Deprecation: $absent, Sunset: $absent }

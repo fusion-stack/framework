@@ -1,6 +1,6 @@
 # Rate limiting
 
-Every request to a route in the `fusion-stack` middleware group counts against a limit: per client for authenticated requests, and per IP address for guests. Clients see where they stand on every response, so a well-behaved one can slow down before it is refused.
+Every request to a route in the `fusion-stack` middleware group (in Rust, a route wrapped in the `FusionStack` middleware) counts against a limit: per client for authenticated requests, and per IP address for guests. Clients see where they stand on every response, so a well-behaved one can slow down before it is refused.
 
 ## Headers
 
@@ -44,9 +44,11 @@ The TypeScript client waits for `Retry-After` and retries for you.
 
 ## Tiers
 
-Limits are set per **tier**:
+Limits are set per **tier**, in `config/api.php` (`Config` in Rust):
 
-```php
+::: code-group
+
+```php [PHP]
 // config/api.php
 'rate_limit' => [
     'enabled' => true,
@@ -59,9 +61,23 @@ Limits are set per **tier**:
 ],
 ```
 
+```rust [Rust]
+use fusion_stack::Config;
+use fusion_stack::rate_limit::Tier;
+
+Config::new()
+    .rate_limit(true)
+    .rate_limit_tier("guest", Tier::new(60, 60))
+    .rate_limit_tier("default", Tier::new(300, 60))
+    .rate_limit_tier("partner", Tier::new(3000, 60))
+    .rate_limit_tier("internal", Tier::unlimited())
+```
+
+:::
+
 - Guests use `guest`.
-- An API key uses its `rate_limit_tier` column. Set it when you issue the key: `ApiKey::issue('Acme', ['orders:read'], attributes: ['rate_limit_tier' => 'partner'])`.
-- Other clients use the attribute named in `api.auth.attributes.rate_limit_tier`, such as a column on the user or a claim on a token, or whatever their [resolver](./authentication#other-guards) returns.
+- An API key uses its `rate_limit_tier` column. Set it when you issue the key: `ApiKey::issue('Acme', ['orders:read'], attributes: ['rate_limit_tier' => 'partner'])`, or in Rust `api_keys::issue` with `rate_limit_tier: Some("partner".to_owned())` in its `Issue`.
+- Other clients use the attribute named in `api.auth.attributes.rate_limit_tier`, such as a column on the user or a claim on a token, or whatever their [resolver](./authentication#other-guards) returns. In Rust, that is the tier your resolver sets with `ApiClient::rate_limit_tier`.
 - A client without a tier, or with one not listed, uses `default`.
 
-Counts live in the cache store Laravel's `cache.limiter` config names, or the default store. Use Redis, or another store every server shares, when you run more than one.
+Counts live in the cache store Laravel's `cache.limiter` config names, or the default store; in Rust, always the default store. Use Redis, or another store every server shares, when you run more than one.

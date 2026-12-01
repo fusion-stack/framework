@@ -1,0 +1,13 @@
+[package]
+name = "fusion-stack-playground"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+[dependencies]
+fusion_stack = { package = "fusion-stack-laravel-rust", path = "../../packages/laravel-rust", features = ["database"] }
+laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false, features = ["database-sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

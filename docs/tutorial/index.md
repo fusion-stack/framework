@@ -2,6 +2,8 @@
 
 This tutorial takes you from an empty machine to an API for orders with a Nuxt frontend. It assumes no knowledge of Fusion Stack, and only a little of PHP and the command line. Each step shows the commands to run and what you should see, so you can tell it worked before moving on, and ends with what to do when it did not.
 
+The tutorial uses Laravel (PHP). With Laravel for Rust, start from the [Rust quickstart](../getting-started/laravel-rust); the concepts, the API it serves and the Nuxt app are the same.
+
 You will build **shop**: a Laravel API where teams place orders, and a Nuxt app that shows them. Along the way you meet the ideas Fusion Stack is built on. Each is explained the first time it comes up, and in the [glossary](../glossary).
 
 ## The steps

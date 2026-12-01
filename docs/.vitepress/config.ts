@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Fusion Stack',
-  description: 'Ship APIs you never have to break: date-based versioning, JSON:API, idempotency, HTTP caching and a typed TypeScript client for Laravel.',
+  description: 'Ship APIs you never have to break: date-based versioning, JSON:API, idempotency, HTTP caching and a typed TypeScript client, for Laravel and Laravel for Rust.',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#f4511e' }],
@@ -44,7 +44,7 @@ export default defineConfig({
       '/glossary': concepts(),
       '/reference/': [
         {
-          text: 'Reference',
+          text: 'Laravel (PHP)',
           items: [
             { text: 'Overview', link: '/reference/' },
             { text: 'Requests and responses', link: '/reference/requests-and-responses' },
@@ -56,6 +56,20 @@ export default defineConfig({
             { text: 'Configuration', link: '/reference/configuration' },
             { text: 'Artisan commands', link: '/reference/commands' },
             { text: 'Testing helpers', link: '/reference/testing' },
+          ],
+        },
+        {
+          text: 'Laravel for Rust',
+          items: [
+            { text: 'Overview', link: '/reference/rust/' },
+            { text: 'Resources', link: '/reference/rust/resources' },
+            { text: 'Queries', link: '/reference/rust/queries' },
+            { text: 'Middleware and endpoints', link: '/reference/rust/middleware' },
+            { text: 'Version changes', link: '/reference/rust/version-changes' },
+            { text: 'Errors', link: '/reference/rust/errors' },
+            { text: 'Configuration', link: '/reference/rust/configuration' },
+            { text: 'Console commands', link: '/reference/rust/commands' },
+            { text: 'Testing helpers', link: '/reference/rust/testing' },
           ],
         },
       ],
@@ -90,10 +104,17 @@ function concepts() {
 function gettingStarted() {
   return [
     {
-      text: 'Getting started',
+      text: 'Laravel (PHP)',
       items: [
         { text: 'Quickstart', link: '/getting-started/quickstart' },
         { text: 'Add to an existing app', link: '/getting-started/existing-app' },
+      ],
+    },
+    {
+      text: 'Laravel for Rust',
+      items: [
+        { text: 'Quickstart', link: '/getting-started/laravel-rust' },
+        { text: 'Rust reference', link: '/reference/rust/' },
       ],
     },
     {

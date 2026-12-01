@@ -41,7 +41,18 @@ configure_php() {
   fi
 }
 
+install_rust() {
+  # Laravel for Rust needs Rust 1.99; rust-toolchain.toml pins the same version for cargo.
+  export PATH="$HOME/.cargo/bin:$PATH"
+  if ! command -v rustup >/dev/null 2>&1; then
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+  fi
+  rustup toolchain install 1.99.0 --profile minimal --component rustfmt,clippy
+  rustup default 1.99.0
+}
+
 step "Install PHP 8.4 and Composer" install_php
+step "Install Rust 1.99" install_rust
 step "Configure PHP" configure_php
 step "Install Composer dependencies" composer install --no-interaction --no-progress
 step "Install npm dependencies" npm ci --no-audit --no-fund

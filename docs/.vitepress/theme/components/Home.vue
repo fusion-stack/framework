@@ -10,10 +10,17 @@ const versions = [
 const selected = ref<(typeof versions)[number]['id']>('2026-06-01');
 const current = computed(() => versions.find((v) => v.id === selected.value)!);
 
+// One switch picks the stack for the install command and the code samples.
+const stacks = [
+  { id: 'php', label: 'Laravel (PHP)', install: 'composer require fusion-stack/laravel' },
+  { id: 'rust', label: 'Laravel for Rust', install: 'cargo add fusion-stack-laravel-rust' },
+] as const;
+const stack = ref<(typeof stacks)[number]['id']>('php');
+const install = computed(() => stacks.find((s) => s.id === stack.value)!.install);
+
 const copied = ref(false);
-const install = 'composer require fusion-stack/laravel';
 async function copy() {
-  await navigator.clipboard.writeText(install);
+  await navigator.clipboard.writeText(install.value);
   copied.value = true;
   setTimeout(() => (copied.value = false), 1500);
 }
@@ -21,19 +28,19 @@ async function copy() {
 const features = [
   { title: 'Date-based versioning', link: '/concepts/versioning', text: 'Change the API whenever you need to. Each client stays on the version it was built against, translated by small version change classes.' },
   { title: 'JSON:API queries', link: '/reference/queries', text: 'Includes, sparse fieldsets, filters, sorts and cursor pagination, allowed per endpoint. Anything else is a clear 400, never a silent fallback.' },
-  { title: 'API keys and scopes', link: '/concepts/authentication', text: 'Hashed API keys pinned to a version, Sanctum tokens, and per-endpoint scopes with #\u2060[RequiresScope].' },
+  { title: 'API keys and scopes', link: '/concepts/authentication', text: 'Hashed API keys pinned to a version, your own guards, and per-endpoint scopes with #\u2060[RequiresScope] or the RequiresScope middleware.' },
   { title: 'Idempotency', link: '/concepts/idempotency', text: 'Retries with an Idempotency-Key replay the first response, so a flaky network never places an order twice.' },
   { title: 'HTTP caching', link: '/concepts/caching', text: 'ETags per version, 304 Not Modified, Cache-Control and Vary out of the box, and an opt-in response cache.' },
   { title: 'Errors you can branch on', link: '/reference/errors', text: 'Every failure in one format, with a stable code, the field at fault and a request ID to find it in the logs.' },
   { title: 'A typed TypeScript client', link: '/guide/client-setup', text: 'Generated from your API. It knows every include, filter and sort, and has a Nuxt module ready to use.' },
   { title: 'An API reference that writes itself', link: '/concepts/api-reference', text: 'OpenAPI 3.1 and a reference at /docs with a version switcher and changelog, linted in CI.' },
-  { title: 'Tools for AI agents', link: '/guide/mcp', text: 'Expose endpoints over MCP with #\u2060[McpTool], through the same keys, scopes and rate limits.' },
+  { title: 'Tools for AI agents', link: '/guide/mcp', text: 'Expose endpoints over MCP with #\u2060[McpTool], through the same keys, scopes and rate limits. Laravel (PHP) only for now.' },
 ];
 
 const paths = [
   { title: 'Build your first API', link: '/tutorial/', text: 'A step-by-step tutorial, from an empty machine to a deployed API with a Nuxt frontend.' },
-  { title: 'Add it to your app', link: '/getting-started/existing-app', text: 'Install the package in the Laravel app you already have, and move endpoints over one at a time.' },
-  { title: 'Start from the kit', link: '/guide/starter-kit', text: 'A new API-only Laravel app with everything set up, in one command.' },
+  { title: 'Add it to your Laravel app', link: '/getting-started/existing-app', text: 'Install the package in the Laravel (PHP) app you already have, and move endpoints over one at a time.' },
+  { title: 'Add it to your Rust app', link: '/getting-started/laravel-rust', text: 'Add the crate to a Laravel for Rust app: the same API format, checked against the same conformance cases.' },
 ];
 </script>
 
@@ -41,15 +48,27 @@ const paths = [
   <div class="fs-home">
     <section class="hero container">
       <div class="hero-copy">
-        <p class="pill">For Laravel 13 and PHP 8.4+</p>
+        <p class="pill">For Laravel and Laravel for Rust</p>
         <h1>Ship APIs you <em>never</em> have to break.</h1>
         <p class="lead">
-          Date-based versioning, JSON:API, idempotency and HTTP caching for Laravel, with a typed TypeScript client and
-          an API reference generated from your code.
+          Date-based versioning, JSON:API, idempotency and HTTP caching for Laravel and Laravel for Rust, with one API
+          format, a typed TypeScript client and an API reference generated from your code.
         </p>
         <div class="actions">
           <a class="btn primary" :href="withBase('/tutorial/')">Build your first API</a>
-          <a class="btn" :href="withBase('/getting-started/quickstart')">Quickstart</a>
+          <a class="btn" :href="withBase(stack === 'php' ? '/getting-started/quickstart' : '/getting-started/laravel-rust')">Quickstart</a>
+        </div>
+        <div class="stack-switch" role="tablist" aria-label="Stack">
+          <button
+            v-for="s in stacks"
+            :key="s.id"
+            role="tab"
+            :aria-selected="stack === s.id"
+            :class="{ active: stack === s.id }"
+            @click="stack = s.id"
+          >
+            {{ s.label }}
+          </button>
         </div>
         <button class="install" type="button" @click="copy" :aria-label="`Copy ${install}`">
           <span class="prompt">$</span> {{ install }}
@@ -98,7 +117,7 @@ curl api.example.com/v1/customers/1 \
 
     <section class="container">
       <h2 class="section-title">Everything a public API needs, already built</h2>
-      <p class="section-lead">The parts every serious API ends up writing, done once and tested, in a package you update with Composer.</p>
+      <p class="section-lead">The parts every serious API ends up writing, done once and tested, in a package you update with Composer or Cargo.</p>
       <div class="grid">
         <a v-for="f in features" :key="f.title" class="card" :href="withBase(f.link)">
           <span class="card-title">{{ f.title }}</span>
@@ -121,7 +140,7 @@ curl api.example.com/v1/customers/1 \
         </ul>
         <a class="more" :href="withBase('/concepts/versioning')">How versioning works</a>
       </div>
-<pre class="code panel"><span class="kw">final class</span> <span class="t">RenameCustomerNameToFullName</span> <span class="kw">extends</span> <span class="t">VersionChange</span>
+<pre v-if="stack === 'php'" class="code panel"><span class="kw">final class</span> <span class="t">RenameCustomerNameToFullName</span> <span class="kw">extends</span> <span class="t">VersionChange</span>
 {
     <span class="kw">public</span> string <span class="v">$description</span> = <span class="s">'customer.name renamed to customer.full_name'</span>;
 
@@ -137,6 +156,19 @@ curl api.example.com/v1/customers/1 \
         <span class="kw">return</span> <span class="v">$this</span>-&gt;<span class="f">renameAttribute</span>(<span class="v">$document</span>, <span class="s">'full_name'</span>, <span class="s">'name'</span>);
     }
 }</pre>
+<pre v-else class="code panel"><span class="kw">impl</span> <span class="t">VersionChange</span> <span class="kw">for</span> <span class="t">RenameCustomerNameToFullName</span> {
+    <span class="kw">fn</span> <span class="f">description</span>(&amp;<span class="v">self</span>) -&gt; &amp;str {
+        <span class="s">"customer.name renamed to customer.full_name"</span>
+    }
+
+    <span class="kw">fn</span> <span class="f">resources</span>(&amp;<span class="v">self</span>) -&gt; &amp;[&amp;<span class="kw">'static</span> str] {
+        &amp;[<span class="s">"customers"</span>]
+    }
+
+    <span class="kw">fn</span> <span class="f">transform_response</span>(&amp;<span class="v">self</span>, <span class="v">document</span>: &amp;<span class="kw">mut</span> Value) {
+        document::<span class="f">rename_attribute</span>(<span class="v">document</span>, <span class="v">self</span>.<span class="f">resources</span>(), <span class="s">"full_name"</span>, <span class="s">"name"</span>);
+    }
+}</pre>
     </section>
 
     <section class="container showcase reverse">
@@ -148,7 +180,7 @@ curl api.example.com/v1/customers/1 \
         </p>
         <a class="more" :href="withBase('/reference/queries')">The queries reference</a>
       </div>
-<pre class="code panel"><span class="kw">final class</span> <span class="t">OrderQuery</span> <span class="kw">extends</span> <span class="t">ApiQuery</span>
+<pre class="code panel"><template v-if="stack === 'php'"><span class="kw">final class</span> <span class="t">OrderQuery</span> <span class="kw">extends</span> <span class="t">ApiQuery</span>
 {
     <span class="kw">protected</span> array <span class="v">$includes</span> = [<span class="s">'customer'</span>];
 
@@ -160,7 +192,14 @@ curl api.example.com/v1/customers/1 \
     <span class="kw">protected</span> array <span class="v">$sorts</span> = [<span class="s">'created_at'</span>, <span class="s">'total_cents'</span>];
 }
 
-<span class="c"># GET /v1/orders?filter[total_cents]=5</span>
+</template><template v-else><span class="kw">fn</span> <span class="f">orders</span>() -&gt; <span class="t">ApiQuery</span> {
+    <span class="t">ApiQuery</span>::<span class="f">new</span>(<span class="s">"orders"</span>)
+        .<span class="f">includes</span>([<span class="s">"customer"</span>])
+        .<span class="f">filter</span>(<span class="s">"status"</span>, [<span class="s">"eq"</span>, <span class="s">"in"</span>])
+        .<span class="f">filter</span>(<span class="s">"total_cents"</span>, [<span class="s">"gte"</span>, <span class="s">"lte"</span>, <span class="s">"gt"</span>, <span class="s">"lt"</span>])
+        .<span class="f">sorts</span>([<span class="s">"created_at"</span>, <span class="s">"total_cents"</span>])
+}
+</template><span class="c"># GET /v1/orders?filter[total_cents]=5</span>
 { <span class="k">"errors"</span>: [{
     <span class="k">"status"</span>: <span class="s">"400"</span>,
     <span class="k">"code"</span>: <span class="s">"invalid_filter"</span>,
@@ -265,6 +304,25 @@ h1 em {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+.stack-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 20px;
+  padding: 3px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--vp-c-divider);
+}
+.stack-switch button {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+}
+.stack-switch button.active {
+  color: var(--vp-c-white);
+  background: var(--vp-c-brand-1);
 }
 .btn {
   display: inline-block;

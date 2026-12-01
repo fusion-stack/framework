@@ -58,7 +58,9 @@ Keys are scoped to the authenticated client, the method and the path, so two cli
 
 ## Configuration
 
-```php
+::: code-group
+
+```php [PHP]
 // config/api.php
 'idempotency' => [
     'enabled' => true,
@@ -69,6 +71,18 @@ Keys are scoped to the authenticated client, the method and the path, so two cli
 ],
 ```
 
+```rust [Rust]
+Config::new()
+    .idempotency(true)
+    .idempotent_methods(["POST", "PATCH", "DELETE"])
+    // How long a response is replayed, and how long a running request holds its key, in seconds.
+    .idempotency_times(60 * 60 * 24, 60)
+    // A cache store with atomic locks; None for the default.
+    .idempotency_store(None)
+```
+
+:::
+
 The store must support atomic locks. Redis is recommended in production; the array and file stores are fine for tests and local work.
 
-Requests without an `Idempotency-Key` header run as normal. Test replays with `assertIdempotentReplay()` from the package's testing helpers.
+Requests without an `Idempotency-Key` header run as normal. Test replays with `assertIdempotentReplay()` from the package's testing helpers, or `assert_idempotent_replay()` from `fusion_stack::testing` in Rust.

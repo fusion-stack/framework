@@ -25,3 +25,4 @@ docs/.vitepress/dist/
 /packages/starter/composer.dev.json
 /packages/starter/composer.dev.lock
 /packages/starter-nuxt/api
+/target
