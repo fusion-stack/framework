@@ -1,6 +1,47 @@
-# Fusion Stack
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/logo-dark.svg">
+    <img src="docs/public/logo-light.svg" alt="" width="72" height="72">
+  </picture>
+  <br>
+  Fusion Stack
+</h1>
 
-Stripe-style date-based versioning, JSON:API responses, correct HTTP caching, idempotency and versioned webhooks for API-first Laravel projects, plus a generated TypeScript SDK for Nuxt and React Native clients.
+<p align="center"><strong>Ship APIs you never have to break.</strong></p>
+
+<p align="center">
+  Date-based versioning, JSON:API, idempotency and HTTP caching for Laravel,<br>
+  with a typed TypeScript client and an API reference generated from your code.
+</p>
+
+<p align="center">
+  <a href="https://github.com/fusion-stack/framework/actions/workflows/ci.yml"><img src="https://github.com/fusion-stack/framework/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f4511e" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/PHP-8.4%2B-7c3aed" alt="PHP 8.4+">
+  <img src="https://img.shields.io/badge/Laravel-13-7c3aed" alt="Laravel 13">
+</p>
+
+<p align="center">
+  <a href="https://fusion-stack.dev/tutorial/">Build your first API</a> ·
+  <a href="https://fusion-stack.dev/getting-started/quickstart">Quickstart</a> ·
+  <a href="https://fusion-stack.dev/reference/">Reference</a>
+</p>
+
+```sh
+composer require fusion-stack/laravel
+php artisan api:install
+```
+
+## Why Fusion Stack
+
+- **Date-based versioning.** Change your API whenever you need to. Each client stays on the version it was built against, and small version change classes translate its requests and responses, so your controllers only ever see the latest shape.
+- **JSON:API queries.** Includes, sparse fieldsets, filters, sorts and cursor pagination, allowed per endpoint. Anything else is a clear `400`, never a silent fallback.
+- **API keys and scopes.** Hashed keys pinned to a version, Sanctum tokens, and `#[RequiresScope]` on each endpoint.
+- **Safe retries and caching.** `Idempotency-Key` replays, ETags per version, `304 Not Modified`, and an opt-in response cache.
+- **One error format.** A stable `code`, the field at fault and a request ID on every failure.
+- **Generated, not hand-written.** An OpenAPI 3.1 document, an API reference with a version switcher and changelog, a typed TypeScript client with a Nuxt module, and MCP tools for AI agents.
+
+## Contributing
 
 This is the development monorepo, `fusion-stack/framework`. All issues and pull requests go here. PHP packages are split to read-only repos for Packagist on release.
 
@@ -14,11 +55,11 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | `docs` | The fusion-stack.dev docs site (VitePress) |
 | `workbench` | Playground app for trying the package by hand |
 
-## Requirements
+### Requirements
 
 PHP 8.4+ with `mbstring`, `intl`, `bcmath` and `pdo_sqlite`, Composer 2, and Node 22+.
 
-## Getting started
+### Getting started
 
 ```bash
 composer install
@@ -27,7 +68,7 @@ composer check   # Pint, PHPStan and Pest
 npm test
 ```
 
-## Releasing
+### Releasing
 
 ```bash
 bin/release 0.2.0          # sets the versions, then commits and tags v0.2.0
@@ -36,7 +77,7 @@ git push origin main v0.2.0
 
 Pushing the tag runs the release workflow: it checks the versions, runs CI, tags the read-only PHP repos (`fusion-stack/laravel`, `fusion-stack/mcp`, `fusion-stack/starter` and the `fusion-stack/starter-nuxt` template), which Packagist picks up, and publishes `@fusion-stack/client`, `@fusion-stack/nuxt` and `@fusion-stack/create` to npm with provenance. Every push to `main` also updates the read-only repos' `main` branches. The workflows need two repository secrets: `SPLIT_TOKEN`, which can push to the read-only repos, and `NPM_TOKEN`, which can publish to the `@fusion-stack` npm scope.
 
-## Trying the package by hand
+### Trying the package by hand
 
 The `workbench/` directory is a Laravel 13 app, run by [Orchestra Testbench Workbench](https://packages.tools/workbench), with a small Customers and Orders API under `/v1` that uses the package.
 
