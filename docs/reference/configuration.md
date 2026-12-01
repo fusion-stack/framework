@@ -131,7 +131,7 @@ The API reference page, with a switcher between the released versions that are n
 
 ## `mcp`
 
-From `fusion-stack/mcp`. Set these under an `mcp` key in `config/api.php`; keys you leave out keep their defaults. See [MCP server](../guide/mcp).
+From `fusion-stack/mcp`, read as `config('api.mcp')`. Publish them to `config/api-mcp.php` with `php artisan vendor:publish --tag=fusion-stack-mcp-config`. See [MCP server](../guide/mcp).
 
 | Key | Default | What it does |
 | --- | --- | --- |

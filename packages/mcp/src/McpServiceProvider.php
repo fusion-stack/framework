@@ -11,6 +11,16 @@ final class McpServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/api-mcp.php', 'api.mcp');
+
+        // A published config/api-mcp.php loads as `api-mcp`, so merge it into `api.mcp`, which
+        // the package reads.
+        $config = $this->app->make('config');
+        $published = $config->get('api-mcp');
+
+        if (is_array($published)) {
+            $current = $config->get('api.mcp');
+            $config->set('api.mcp', array_merge(is_array($current) ? $current : [], $published));
+        }
     }
 
     public function boot(): void

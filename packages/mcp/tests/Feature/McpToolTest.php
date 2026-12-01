@@ -11,6 +11,7 @@ use FusionStack\Laravel\Tests\Fixtures\Query\RenameOrderAmountToTotal;
 use FusionStack\Mcp\ApiResource;
 use FusionStack\Mcp\ApiTool;
 use FusionStack\Mcp\McpResource;
+use FusionStack\Mcp\McpServiceProvider;
 use FusionStack\Mcp\McpTool;
 use FusionStack\Mcp\Testing\InteractsWithMcp;
 use FusionStack\Mcp\ToolRegistry;
@@ -324,4 +325,13 @@ it('serves the tools over MCP at the configured path', function (): void {
     $call = $this->postJson('mcp', ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'list_orders', 'arguments' => ['sort' => ['total']]]], $headers)->assertOk();
     expect($call->json('result.isError'))->toBeFalse()
         ->and($call->json('result.structuredContent.data.0.reference'))->toBe('ORD-1');
+});
+
+it('reads a published config/api-mcp.php', function (): void {
+    // Laravel loads the published file as `api-mcp`.
+    config(['api-mcp' => ['path' => 'agents', 'log_channel' => false]]);
+
+    (new McpServiceProvider($this->app))->register();
+
+    expect(config('api.mcp'))->toMatchArray(['path' => 'agents', 'log_channel' => false, 'enabled' => true, 'middleware' => []]);
 });
