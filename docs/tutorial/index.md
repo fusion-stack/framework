@@ -11,12 +11,12 @@ You will build **shop**: a Laravel API where teams place orders, and a Nuxt app 
 3. [Your first resource](./3-your-first-resource): orders you can create, list and fetch.
 4. [Filtering, sorting and includes](./4-filtering-sorting-and-includes): only the queries you allow.
 5. [Authentication and scopes](./5-authentication-and-scopes): keys, tokens and what each may do.
-6. A custom action: emailing an invoice.
+6. [A custom action](./6-a-custom-action): emailing an invoice, modelled as a resource.
 7. Generate the SDK and build a Nuxt page.
 8. Your first breaking change, with versioning.
 9. Deploy.
 
-Steps 6 to 9 are being written.
+Steps 7 to 9 are being written.
 
 ::: tip Tested on every change
 The commands and code on these pages are run, in order, on a fresh machine whenever Fusion Stack changes, and the output must match what each page shows. If a step does not work for you, it is a bug: please [open an issue](https://github.com/fusion-stack/framework/issues).

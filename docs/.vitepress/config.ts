@@ -27,6 +27,7 @@ export default defineConfig({
           { text: '3. Your first resource', link: '/tutorial/3-your-first-resource' },
           { text: '4. Filtering, sorting and includes', link: '/tutorial/4-filtering-sorting-and-includes' },
           { text: '5. Authentication and scopes', link: '/tutorial/5-authentication-and-scopes' },
+          { text: '6. A custom action', link: '/tutorial/6-a-custom-action' },
         ],
       },
       {

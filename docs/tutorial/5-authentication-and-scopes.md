@@ -197,4 +197,4 @@ composer check
 Tests: … passed (… assertions)
 ```
 
-Next: a custom action, which is being written.
+Next: [a custom action](./6-a-custom-action).
