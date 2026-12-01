@@ -8,6 +8,7 @@ mod versioning;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use fusion_stack::rate_limit::Tier;
 use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::versioning::{Deprecated, Versions};
 use fusion_stack::{CacheControl, CacheResponse, Config, FusionStack, RequiresScope};
@@ -53,26 +54,34 @@ fn fusion_stack() -> FusionStack {
     let [customers, orders] = resources();
     // Versioning is on in the playground so Api-Version handling can be tried by hand.
     FusionStack::new(
-        Config::new().resource(customers).resource(orders).versions(
-            Versions::new("2026-11-30.atlas")
-                .default_version("2026-06-01")
-                .version("2026-06-01", vec![])
-                .version(
-                    "2026-11-30.atlas",
-                    vec![
-                        Arc::new(versioning::RenameCustomerNameToFullName),
-                        Arc::new(versioning::AddCustomerOrdersEndpoint),
-                        Arc::new(versioning::RemoveOrderSummaryEndpoint),
-                        Arc::new(versioning::RetireOrderReceiptForOlderVersions),
-                        Arc::new(versioning::FreezeOrderInvoiceForOlderVersions),
-                    ],
-                )
-                .retired("2025-12-01")
-                // Deprecation headers on every 2026-06-01 response, including requests without a header.
-                .deprecated("2026-06-01", Deprecated::new().sunset("2027-06-01"))
-                .upgrade_guide_url("https://fusion-stack.dev/upgrading")
-                .changelog_url("https://fusion-stack.dev/changelog"),
-        ),
+        Config::new()
+            .resource(customers)
+            .resource(orders)
+            // A tiny tier so the console can reach a 429 in a few clicks.
+            .rate_limit_tier("sandbox", Tier::new(3, 60))
+            // The conformance suite sends a few hundred guest requests a minute, so guests get
+            // more than the default 60. Rate limiting itself is tried with the sandbox key.
+            .rate_limit_tier("guest", Tier::new(1000, 60))
+            .versions(
+                Versions::new("2026-11-30.atlas")
+                    .default_version("2026-06-01")
+                    .version("2026-06-01", vec![])
+                    .version(
+                        "2026-11-30.atlas",
+                        vec![
+                            Arc::new(versioning::RenameCustomerNameToFullName),
+                            Arc::new(versioning::AddCustomerOrdersEndpoint),
+                            Arc::new(versioning::RemoveOrderSummaryEndpoint),
+                            Arc::new(versioning::RetireOrderReceiptForOlderVersions),
+                            Arc::new(versioning::FreezeOrderInvoiceForOlderVersions),
+                        ],
+                    )
+                    .retired("2025-12-01")
+                    // Deprecation headers on every 2026-06-01 response, including requests without a header.
+                    .deprecated("2026-06-01", Deprecated::new().sunset("2027-06-01"))
+                    .upgrade_guide_url("https://fusion-stack.dev/upgrading")
+                    .changelog_url("https://fusion-stack.dev/changelog"),
+            ),
     )
 }
 

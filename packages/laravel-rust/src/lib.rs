@@ -36,6 +36,7 @@ pub mod idempotency;
 #[cfg(feature = "database")]
 pub mod query;
 mod query_string;
+pub mod rate_limit;
 pub mod request_id;
 pub mod resources;
 pub mod response_cache;
@@ -74,6 +75,14 @@ pub struct Config {
     pub(crate) idempotency: IdempotencyConfig,
     pub(crate) auth: bool,
     pub(crate) client_resolver: Option<auth::ClientResolver>,
+    pub(crate) rate_limit: RateLimitConfig,
+}
+
+/// `api.rate_limit` in the PHP package.
+#[derive(Clone)]
+pub(crate) struct RateLimitConfig {
+    pub(crate) enabled: bool,
+    pub(crate) tiers: Vec<(String, rate_limit::Tier)>,
 }
 
 /// `api.idempotency` in the PHP package.
@@ -124,6 +133,13 @@ impl Default for Config {
             },
             auth: true,
             client_resolver: None,
+            rate_limit: RateLimitConfig {
+                enabled: true,
+                tiers: vec![
+                    ("guest".to_owned(), rate_limit::Tier::new(60, 60)),
+                    ("default".to_owned(), rate_limit::Tier::new(300, 60)),
+                ],
+            },
             idempotency: IdempotencyConfig {
                 enabled: true,
                 methods: ["POST", "PATCH", "DELETE"].map(str::to_owned).to_vec(),
@@ -240,6 +256,28 @@ impl Config {
     #[must_use]
     pub fn client_resolver(mut self, resolver: auth::ClientResolver) -> Self {
         self.client_resolver = Some(resolver);
+        self
+    }
+
+    /// Whether requests are rate limited (`api.rate_limit.enabled`, on).
+    #[must_use]
+    pub const fn rate_limit(mut self, enabled: bool) -> Self {
+        self.rate_limit.enabled = enabled;
+        self
+    }
+
+    /// Sets a rate limit tier (`api.rate_limit.tiers`), or removes it with `None`. Guests use
+    /// `guest` (60 requests a minute), and clients their own tier or `default` (300 a minute).
+    #[must_use]
+    pub fn rate_limit_tier(
+        mut self,
+        name: &str,
+        tier: impl Into<Option<rate_limit::Tier>>,
+    ) -> Self {
+        self.rate_limit.tiers.retain(|(known, _)| known != name);
+        if let Some(tier) = tier.into() {
+            self.rate_limit.tiers.push((name.to_owned(), tier));
+        }
         self
     }
 
@@ -382,8 +420,18 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
     };
     request.extensions_mut().insert(context);
 
-    let mut response = match &state.registry {
+    let response = match &state.registry {
         None => {
+            let client = request
+                .extension::<Context>()
+                .and_then(|c| c.client.clone());
+            let counted =
+                match rate_limit::hit(&state.config, client.as_ref(), &request.ip().to_string())
+                    .await
+                {
+                    Ok(counted) => counted,
+                    Err(error) => return Ok(finish(error_response(&state, *error, &request), id)),
+                };
             let outcome = idempotency::guard(&state.config, "", request, async |request| {
                 let (method, if_none_match) = cache_inputs(&request);
                 let response = next.run(request).await;
@@ -397,18 +445,23 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
                 .await
             })
             .await;
-            match outcome {
+            let response = match outcome {
                 Ok(response) => response,
                 Err(failed) => error_response(&state, failed.0, &failed.1),
-            }
+            };
+            rate_limit::add_headers(counted, response).await
         }
         Some(registry) => versioned(&state, registry, request, next).await?,
     };
 
-    if let Some(id) = id {
-        response = set(response, request_id::HEADER, id.as_str());
+    Ok(finish(response, id))
+}
+
+fn finish(response: Response, id: Option<request_id::RequestId>) -> Response {
+    match id {
+        Some(id) => set(response, request_id::HEADER, id.as_str()),
+        None => response,
     }
-    Ok(response)
 }
 
 fn cache_inputs(request: &Request) -> (laravel::axum::http::Method, Option<String>) {
@@ -460,6 +513,22 @@ async fn versioned(
                 context.version = Some((version.clone(), changes.clone()));
             }
 
+            let client = request
+                .extension::<Context>()
+                .and_then(|c| c.client.clone());
+            let counted =
+                match rate_limit::hit(&state.config, client.as_ref(), &request.ip().to_string())
+                    .await
+                {
+                    Ok(counted) => counted,
+                    Err(error) => {
+                        return Ok(headers_for(
+                            registry,
+                            &version,
+                            error_response(state, *error, &request),
+                        ));
+                    }
+                };
             let variant = format!(
                 "{version}\n{}",
                 changes
@@ -506,10 +575,11 @@ async fn versioned(
                 },
             )
             .await;
-            match outcome {
+            let response = match outcome {
                 Ok(response) => response,
                 Err(failed) => error_response(state, failed.0, &failed.1),
-            }
+            };
+            rate_limit::add_headers(counted, response).await
         }
     };
 
@@ -521,8 +591,13 @@ async fn versioned(
 fn error_response(state: &State, error: ApiError, request: &Request) -> Response {
     let status = laravel::http::StatusCode::from_u16(error.status())
         .unwrap_or(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);
+    let headers = error.headers.clone();
     let error = error.into_error();
-    errors::render(state, Response::new(status), &error, request)
+    let mut response = errors::render(state, Response::new(status), &error, request);
+    for (name, value) in headers {
+        response = set(response, &name, &value);
+    }
+    response
 }
 
 /// Adds the `Api-Version` header and, for deprecated versions, `Deprecation`, `Sunset` and `Link`.

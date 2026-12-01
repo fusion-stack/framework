@@ -164,7 +164,7 @@ pub struct ApiError {
     source: Map<String, Value>,
     links: Map<String, Value>,
     meta: Map<String, Value>,
-    headers: Vec<(String, String)>,
+    pub(crate) headers: Vec<(String, String)>,
 }
 
 impl ApiError {

@@ -16,6 +16,7 @@
 // Every error in an `errors` body must also repeat the X-Request-Id header in meta.request_id,
 // except in an idempotent replay, which repeats the first response's body as it was.
 //
+// A step may leave out `status` when an earlier run may have changed it, such as a rate limit.
 // A case may have `steps` instead of one request, for behaviour that needs state, such as replays.
 // Each step's `capture` names values from its response for later steps to use as {{name}} in
 // their path, headers and JSON: `header:ETag` for a header, `json:links.next` for a body value.
@@ -27,7 +28,7 @@ import { parse } from 'yaml'
 
 interface Step {
   request: { method: string; path: string; headers?: Record<string, string>; json?: unknown }
-  response: { status: number; headers?: Record<string, string>; json?: unknown }
+  response: { status?: number; headers?: Record<string, string>; json?: unknown }
   capture?: Record<string, string>
 }
 
@@ -122,7 +123,7 @@ async function send(step: Step, captured: Record<string, string>): Promise<strin
   }
 
   const expected = fill(step.response, captured)
-  const problems = response.status === expected.status ? [] : [`status: expected ${expected.status}, got ${response.status}`]
+  const problems = expected.status === undefined || response.status === expected.status ? [] : [`status: expected ${expected.status}, got ${response.status}`]
   problems.push(...headerMismatches(expected.headers ?? {}, response.headers))
   if (expected.json !== undefined) problems.push(...mismatches(expected.json, body))
 
