@@ -412,6 +412,11 @@ impl Registry {
         version.date > self.latest.date
     }
 
+    /// The known version on a date, released or not.
+    pub(crate) fn by_date(&self, date: &str) -> Option<&ApiVersion> {
+        self.versions.get(date)
+    }
+
     /// Every known version with the changes it introduced, newest first.
     pub(crate) fn history(&self) -> Vec<(&ApiVersion, &[Arc<dyn VersionChange>])> {
         self.versions

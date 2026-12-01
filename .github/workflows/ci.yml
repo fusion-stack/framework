@@ -186,6 +186,20 @@ jobs:
       - run: npm test -w spec
         env:
           FUSION_STACK_CONFORMANCE_URL: http://localhost:8010
+      # The console commands, against the same database.
+      - name: Console commands
+        run: |
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" QUEUE_CONNECTION=sync
+          export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc"
+          app=target/debug/fusion-stack-playground
+          $app api:version:list
+          $app api:version:usage
+          $app api:docs:lint
+          diff <($app api:changelog) <(curl -sf localhost:8010/changelog.md)
+          $app api:openapi --api-version=2026-06-01 --output /tmp/openapi.json
+          id=$($app api:key:create "CI key" --scope 'orders:*' 2>&1 | sed -nE 's/.*API key ([0-9]+)\..*/\1/p')
+          $app api:key:pin "$id" 2026-06-01
+          $app api:webhook:create https://example.org/hook --event 'order.*'
 
   tutorial:
     name: Tutorial

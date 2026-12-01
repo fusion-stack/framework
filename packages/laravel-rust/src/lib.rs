@@ -33,6 +33,7 @@
 #![cfg_attr(not(feature = "database"), allow(dead_code))]
 
 pub mod auth;
+pub mod console;
 pub mod docs;
 pub mod errors;
 mod http_cache;
@@ -484,6 +485,7 @@ impl ServiceProvider for FusionStack {
             errors::render(&state, response, error, request)
         });
         app.middleware().append(errors::AllowHeader);
+        console::register(app.commands());
         app.middleware().append(http_cache::DefaultCacheControl);
         // The api_keys, api_version_usage and webhook tables, as the PHP package's migrations make them.
         #[cfg(feature = "database")]

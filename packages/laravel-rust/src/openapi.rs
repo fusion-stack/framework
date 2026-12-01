@@ -6,7 +6,8 @@
 //! each version serves; [`undeclared`] finds API routes that are missing. Resource schemas come
 //! from the registered [`Resource`]s, named as each version names them.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use laravel::http::{Request, Response};
@@ -245,6 +246,54 @@ pub fn generate(version: Option<&str>) -> Result<Value, String> {
     Ok(Generator::new(state, version).document(&routes(&state.config.openapi)))
 }
 
+/// Something the API reference has no description for, as `api:docs:lint` lists it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gap {
+    /// `endpoint`, `field`, `filter`, `scope` or `error code`.
+    pub kind: String,
+    /// What has no description, such as `GET /v1/orders` or `orders.status`.
+    pub item: String,
+    /// Where to add one.
+    pub location: String,
+}
+
+/// What the latest version's document has no description for, sorted by kind, item and location.
+///
+/// # Errors
+///
+/// When Fusion Stack is not registered.
+pub fn undocumented() -> Result<Vec<Gap>, String> {
+    let state = crate::STATE
+        .get()
+        .ok_or_else(|| "Fusion Stack is not registered as a service provider.".to_owned())?;
+    let version = state
+        .registry
+        .as_ref()
+        .map(|registry| registry.latest.clone());
+    let mut generator = Generator::new(state, version);
+    generator.document(&routes(&state.config.openapi));
+    Ok(generator
+        .gaps
+        .into_inner()
+        .into_iter()
+        .map(|(kind, item, location)| Gap {
+            kind,
+            item,
+            location,
+        })
+        .collect())
+}
+
+/// The document as PHP's `JSON_PRETTY_PRINT` writes it, indented by four spaces.
+#[must_use]
+pub fn pretty(document: &Value) -> String {
+    let mut body = Vec::new();
+    let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
+    let mut serializer = serde_json::Serializer::with_formatter(&mut body, formatter);
+    let _ = serde::Serialize::serialize(document, &mut serializer);
+    String::from_utf8(body).unwrap_or_default()
+}
+
 /// Serves the document at a route such as `/openapi.json`, for the version in `?version=`, or the
 /// latest. An unknown version is a 404.
 pub async fn serve(request: Request) -> Response {
@@ -255,10 +304,7 @@ pub async fn serve(request: Request) -> Response {
         .filter(|v| !v.is_empty());
     match generate(version) {
         Ok(document) => {
-            let mut body = Vec::new();
-            let formatter = serde_json::ser::PrettyFormatter::with_indent(b"    ");
-            let mut serializer = serde_json::Serializer::with_formatter(&mut body, formatter);
-            let _ = serde::Serialize::serialize(&document, &mut serializer);
+            let body = pretty(&document);
             let mut http =
                 laravel::axum::http::Response::new(laravel::axum::body::Body::from(body));
             http.headers_mut().insert(
@@ -283,6 +329,8 @@ struct Generator<'a> {
     schemas: BTreeMap<String, Value>,
     operation_ids: Vec<String>,
     scopes: BTreeMap<String, String>,
+    /// What the document has no description for, as (kind, item, location).
+    gaps: RefCell<BTreeSet<(String, String, String)>>,
 }
 
 impl<'a> Generator<'a> {
@@ -298,14 +346,21 @@ impl<'a> Generator<'a> {
             schemas: BTreeMap::new(),
             operation_ids: Vec::new(),
             scopes: BTreeMap::new(),
+            gaps: RefCell::new(BTreeSet::new()),
         }
+    }
+
+    fn missing(&self, kind: &str, item: String, location: String) {
+        self.gaps
+            .borrow_mut()
+            .insert((kind.to_owned(), item, location));
     }
 
     fn settings(&self) -> &Settings {
         &self.state.config.openapi
     }
 
-    fn document(mut self, routes: &[ApiRoute]) -> Value {
+    fn document(&mut self, routes: &[ApiRoute]) -> Value {
         let mut paths: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
         for route in routes {
             for method in &route.methods {
@@ -338,6 +393,22 @@ impl<'a> Generator<'a> {
                     .or_default()
                     .insert(method.to_lowercase(), operation);
             }
+        }
+
+        for (scope, description) in &self.scopes {
+            if description.is_empty() {
+                self.missing("scope", scope.clone(), "RequiresScope::describe".to_owned());
+            }
+        }
+        let own: Vec<String> = self
+            .settings()
+            .error_codes
+            .iter()
+            .filter(|code| code.description().is_empty())
+            .map(|code| code.code().to_owned())
+            .collect();
+        for code in own {
+            self.missing("error code", code, "ErrorCode::description".to_owned());
         }
 
         let mut schemas = self.error_schemas();
@@ -499,6 +570,23 @@ impl<'a> Generator<'a> {
             }
         }
 
+        if endpoint.summary.is_none() {
+            self.missing(
+                "endpoint",
+                format!("{method} {uri}"),
+                format!("Config::endpoint(\"{method} {uri}\")"),
+            );
+        }
+        if let Some((media, schema, _)) = &endpoint.body {
+            self.body_gaps(
+                media,
+                schema,
+                endpoint.resource.as_deref(),
+                &format!("{method} {uri}"),
+                &route,
+            );
+        }
+
         let mut operation = Map::new();
         operation.insert(
             "operationId".into(),
@@ -632,6 +720,13 @@ impl<'a> Generator<'a> {
                 .find(|(known, _)| *known == filter.name)
                 .map(|(_, text)| format!(" {text}"))
                 .unwrap_or_default();
+            if described.is_empty() {
+                self.missing(
+                    "filter",
+                    format!("{}.{name}", self.client_name(kind, None, route)),
+                    "ApiQuery::describe".to_owned(),
+                );
+            }
             for operator in &filter.operators {
                 let (parameter, text) = match operator.as_str() {
                     "eq" => (
@@ -832,6 +927,7 @@ impl<'a> Generator<'a> {
                 schema["type"] = json!([kind, "null"]);
             }
             describe(&resource, &attribute.name, &mut schema);
+            self.field_gap(&resource, &client_kind, &attribute.name);
             attributes.insert(self.client_name(kind, Some(&attribute.name), ""), schema);
         }
 
@@ -847,6 +943,7 @@ impl<'a> Generator<'a> {
             };
             let mut schema = json!({ "type": "object", "properties": { "data": data } });
             describe(&resource, &relationship.name, &mut schema);
+            self.field_gap(&resource, &client_kind, &relationship.name);
             relationships.insert(self.client_name(kind, Some(&relationship.name), ""), schema);
         }
 
@@ -873,6 +970,58 @@ impl<'a> Generator<'a> {
             json!({ "type": "object", "required": ["type", "id"], "properties": properties }),
         );
         reference
+    }
+
+    fn field_gap(&self, resource: &Resource, client_kind: &str, field: &str) {
+        let described = resource
+            .descriptions
+            .iter()
+            .any(|(name, description)| name == field && !description.text.is_empty());
+        if !described {
+            self.missing(
+                "field",
+                format!(
+                    "{client_kind}.{}",
+                    self.client_name(&resource.kind, Some(field), "")
+                ),
+                format!("Resource \"{}\"", resource.kind),
+            );
+        }
+    }
+
+    /// Request body fields without a `description` in the declared schema.
+    fn body_gaps(
+        &self,
+        media: &str,
+        schema: &Value,
+        resource: Option<&str>,
+        key: &str,
+        route: &str,
+    ) {
+        let location = format!("the body of Config::endpoint(\"{key}\")");
+        if media == JSON_API {
+            let kind = resource
+                .map(|kind| format!("{}.", self.client_name(kind, None, route)))
+                .unwrap_or_default();
+            for member in ["attributes", "relationships"] {
+                if let Some(fields) = schema
+                    .pointer(&format!("/properties/data/properties/{member}/properties"))
+                    .and_then(Value::as_object)
+                {
+                    for (field, field_schema) in fields {
+                        if field_schema.get("description").is_none() {
+                            self.missing("field", format!("{kind}{field}"), location.clone());
+                        }
+                    }
+                }
+            }
+        } else if let Some(fields) = schema.get("properties").and_then(Value::as_object) {
+            for (field, field_schema) in fields {
+                if field_schema.get("description").is_none() {
+                    self.missing("field", field.clone(), location.clone());
+                }
+            }
+        }
     }
 
     /// References to the resources a document can include: those reachable through relationships.

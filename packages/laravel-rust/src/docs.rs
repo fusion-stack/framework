@@ -28,6 +28,7 @@ pub struct Docs {
     scalar_url: String,
     scalar_config: Map<String, Value>,
     redoc_url: String,
+    pub(crate) lint_fails: bool,
 }
 
 impl Default for Docs {
@@ -38,6 +39,7 @@ impl Default for Docs {
             scalar_url: "https://cdn.jsdelivr.net/npm/@scalar/api-reference".to_owned(),
             scalar_config: Map::new(),
             redoc_url: "https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js".to_owned(),
+            lint_fails: false,
         }
     }
 }
@@ -76,6 +78,14 @@ impl Docs {
     #[must_use]
     pub fn scalar_config(mut self, config: Map<String, Value>) -> Self {
         self.scalar_config = config;
+        self
+    }
+
+    /// Whether `api:docs:lint` exits with an error when anything has no description, for CI
+    /// (`api.docs.lint` set to `fail`). It only warns by default.
+    #[must_use]
+    pub const fn lint_fails(mut self, fails: bool) -> Self {
+        self.lint_fails = fails;
         self
     }
 
