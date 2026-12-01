@@ -1,82 +1,45 @@
 # Starter kit
 
-The starter kit creates a new API-first Laravel app with Fusion Stack already set up: JSON:API responses, API keys and Sanctum tokens with scopes, rate limits, idempotency, HTTP caching, date-based versioning when you need it, and an API reference at `/docs`. It comes in two variants:
-
-- **API only** ([`fusion-stack/starter`](https://github.com/fusion-stack/starter)): a Laravel app with no views or Vite. `routes/api.php` is the entry point.
-- **API plus Nuxt** ([`fusion-stack/starter-nuxt`](https://github.com/fusion-stack/starter-nuxt)): one repository with the same Laravel app in `api/`, a Nuxt app in `web/` and the typed client generated from the API in `packages/client/`.
+The starter kit, [`fusion-stack/starter`](https://github.com/fusion-stack/starter), creates a new API-only Laravel app with Fusion Stack already set up. It includes JSON:API responses, API keys and Sanctum tokens with scopes, rate limits, idempotency, HTTP caching, date-based versioning when you need it, and an API reference at `/docs`. It has no views or Vite: `routes/api.php` is the entry point, and any client can call it, as [Calling the API](./calling-the-api) shows.
 
 The kit is thin. Kits are copied once and never update, so everything it does comes from the `fusion-stack/laravel` package, which you update with Composer. The kit itself is only configuration and one example resource, Teams, for you to copy and then delete.
 
-You need PHP 8.4+, Composer 2 and Node 22+. The API-only variant only needs Node to generate a client.
+You need PHP 8.4+ and Composer 2. Already have a Laravel app? [Add Fusion Stack to it](../getting-started/existing-app) instead.
 
 ## Create an app
 
 ```sh
-npm create @fusion-stack@latest
+laravel new my-api --using=fusion-stack/starter
+cd my-api
+php artisan serve
 ```
 
-It asks four questions:
+`http://localhost:8000/docs` is the API reference. While it creates the app, the installer asks two questions:
 
 | Question | Default |
 | --- | --- |
-| Where should the app go? | `my-app` |
-| Which kind of app? API only, or API plus Nuxt | API only |
 | Include the MCP server? | No |
 | Include webhooks scaffolding? | No |
 
 The [MCP server](./mcp) lets AI clients such as Claude use the API, with the same keys and scopes. Webhooks scaffolding sends `team.created` to subscribed endpoints when a team is created.
 
-To answer without being asked, such as in a script, give the answers as options after `--`. `--yes` uses the defaults for anything not given:
-
-```sh
-npm create @fusion-stack@latest my-app -- --nuxt --mcp --no-webhooks
-npm create @fusion-stack@latest my-api -- --yes
-```
-
-Then start it:
-
-::: code-group
-
-```sh [API only]
-cd my-api
-php artisan serve   # http://localhost:8000/docs is the API reference
-```
-
-```sh [API plus Nuxt]
-cd my-app
-npm run dev   # the API on http://localhost:8000, the web app on http://localhost:3000
-```
-
-:::
-
-Sign in to the web app as `test@example.com` with the password `password`. Then commit everything: from here on it is your code.
-
-### With the Laravel installer
-
-The API-only variant is also a Laravel starter kit:
-
-```sh
-laravel new my-api --using=fusion-stack/starter
-```
-
-It asks the MCP and webhooks questions while it creates the app. Without a terminal, such as in CI or under an AI agent, it cannot ask, so it leaves the installer in place and tells you to run it with the answers as options:
+Without a terminal, such as in CI or under an AI agent, the installer cannot ask. It stays in place and tells you to run it with the answers as options:
 
 ```sh
 php artisan starter:install --mcp --webhooks   # or --defaults for neither
 ```
 
-The installer removes itself once it has run.
+It removes itself once it has run. Then commit everything: from here on it is your code.
 
-### In an existing app
-
-`api:install` applies the kit's configuration to an app you already have: it publishes `config/api.php`, creates `routes/api.php` with the `fusion-stack` middleware group and registers it, and offers to run the migrations for API keys, version usage and webhooks.
+::: details With npm instead of the Laravel installer
+`npm create @fusion-stack` creates the same app, and is also how you get the [Nuxt variant](#adding-a-nuxt-frontend):
 
 ```sh
-composer require fusion-stack/laravel
-php artisan api:install          # add --mcp to install the MCP server too
+npm create @fusion-stack@latest my-api -- --api
+npm create @fusion-stack@latest my-api -- --api --yes   # the defaults, without asking
 ```
 
-It leaves an existing `config/api.php` or `routes/api.php` alone unless you pass `--force`. When the API has a route prefix, such as `/api`, errors are rendered as JSON:API only under it, so the app's web pages keep Laravel's error pages.
+:::
 
 ## Try it
 
@@ -99,16 +62,14 @@ curl -X POST localhost:8000/v1/teams -H "Authorization: Bearer fs_live_…" -H "
   -H "Content-Type: application/vnd.api+json" -d '{"data":{"type":"teams","attributes":{"name":"Acme"}}}'
 ```
 
-A first-party app, such as the Nuxt app or a mobile app, signs in as a user instead and gets a Sanctum token:
+A first-party app, such as a mobile app or your own frontend, signs in as a user instead and gets a Sanctum token. The kit seeds `test@example.com` with the password `password`:
 
 ```sh
 curl -X POST localhost:8000/v1/tokens -H "Content-Type: application/vnd.api+json" \
   -d '{"data":{"type":"tokens","attributes":{"email":"test@example.com","password":"password","name":"cli"}}}'
 ```
 
-## What's in the API
-
-In the API-only variant these paths are at the root; in the full stack variant they are under `api/`.
+## What's in the app
 
 | Path | What it is |
 | --- | --- |
@@ -135,26 +96,7 @@ composer check   # Pint, PHPStan and Pest
 composer api     # check every endpoint is described, then write openapi.json
 ```
 
-The API-only variant's `.github/workflows/tests.yml` runs both, checks `openapi.json` is committed and up to date, and generates the TypeScript client as a build artifact. To use that client in a frontend, see the [client project setup guide](./client-setup).
-
-The full stack variant's `.github/workflows/ci.yml` checks the API, the client and the web app together.
-
-## The Nuxt app
-
-In the full stack variant, the web app only knows the API through `packages/client`, which is generated from `api/openapi.json`. After changing an endpoint, resource, query or form request in `api/`, run:
-
-```sh
-npm run api
-```
-
-This checks every endpoint is described, writes `api/openapi.json` and regenerates `packages/client/index.ts`. `npm run typecheck` then shows the places in `web/` your change affects. Commit the three together, so a pull request shows an API change and what it means for the frontend in one diff. CI fails when they are out of date.
-
-- `web/nuxt.config.ts` sets the API's URL. Server-side rendering calls the API directly; the browser calls `/v1` on the web app, which Nuxt proxies to the API, so there is no CORS to set up. In production, set `API_URL` when you build, such as `API_URL=https://api.example.com npm run build`: the proxy and server rendering keep the URL the build had.
-- `web/app/pages/login.vue` posts to `/v1/tokens` and keeps the Sanctum token in a cookie, which [`@fusion-stack/nuxt`](./client-setup) sends with every request. `web/app/middleware/auth.global.ts` sends signed-out visitors to the sign-in page.
-- `web/app/pages/index.vue` lists, filters, pages, creates and deletes teams with the generated endpoints.
-- The client sends the API version it was generated from as `Api-Version`, so responses always match its types.
-
-Nuxt is the only frontend the kit includes. For Next.js, React Native or anything else, use the same layout with `@fusion-stack/client`, as the [client project setup guide](./client-setup) describes.
+`.github/workflows/tests.yml` runs both, checks `openapi.json` is committed and up to date, and generates the TypeScript client as a build artifact.
 
 ## Authentication
 
@@ -190,3 +132,30 @@ The kit includes Octane's configuration. Install a server and run it:
 php artisan octane:install --server=frankenphp
 php artisan octane:start
 ```
+
+## Adding a Nuxt frontend
+
+To build a Nuxt app alongside the API, use the full stack variant, [`fusion-stack/starter-nuxt`](https://github.com/fusion-stack/starter-nuxt). It is one repository with the same Laravel app in `api/`, a Nuxt app in `web/` and the typed client generated from the API in `packages/client/`. It needs Node 22+ as well.
+
+```sh
+npm create @fusion-stack@latest my-app -- --nuxt
+cd my-app
+npm run dev   # the API on http://localhost:8000, the web app on http://localhost:3000
+```
+
+Sign in to the web app as `test@example.com` with the password `password`. Everything above applies to `api/`.
+
+The web app only knows the API through `packages/client`, which is generated from `api/openapi.json`. After changing an endpoint, resource, query or form request in `api/`, run:
+
+```sh
+npm run api
+```
+
+This checks every endpoint is described, writes `api/openapi.json` and regenerates `packages/client/index.ts`. `npm run typecheck` then shows the places in `web/` your change affects. Commit the three together, so a pull request shows an API change and what it means for the frontend in one diff. `.github/workflows/ci.yml` checks the API, the client and the web app together, and fails when they are out of date.
+
+- `web/nuxt.config.ts` sets the API's URL. Server-side rendering calls the API directly; the browser calls `/v1` on the web app, which Nuxt proxies to the API, so there is no CORS to set up. In production, set `API_URL` when you build, such as `API_URL=https://api.example.com npm run build`: the proxy and server rendering keep the URL the build had.
+- `web/app/pages/login.vue` posts to `/v1/tokens` and keeps the Sanctum token in a cookie, which [`@fusion-stack/nuxt`](./client-setup#nuxt) sends with every request. `web/app/middleware/auth.global.ts` sends signed-out visitors to the sign-in page.
+- `web/app/pages/index.vue` lists, filters, pages, creates and deletes teams with the generated endpoints.
+- The client sends the API version it was generated from as `Api-Version`, so responses always match its types.
+
+For any other frontend, such as Next.js, React Native or a mobile app, keep the API-only kit and add a client: [Client project setup](./client-setup) generates a typed TypeScript one, and [Calling the API](./calling-the-api) covers every other language.
