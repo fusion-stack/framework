@@ -36,6 +36,7 @@ pub mod query;
 mod query_string;
 pub mod request_id;
 pub mod resources;
+pub mod response_cache;
 mod time;
 pub mod versioning;
 
@@ -49,6 +50,7 @@ use laravel::http::{Middleware, Next, Request, Response};
 use serde_json::Value;
 
 pub use crate::http_cache::CacheControl;
+pub use crate::response_cache::CacheResponse;
 
 use crate::errors::ApiError;
 use crate::resources::Resource;
@@ -65,6 +67,14 @@ pub struct Config {
     pub(crate) max_page_size: u64,
     pub(crate) max_include_depth: usize,
     pub(crate) http_cache: HttpCacheConfig,
+    pub(crate) response_cache: ResponseCacheConfig,
+}
+
+/// `api.response_cache` in the PHP package.
+#[derive(Clone)]
+pub(crate) struct ResponseCacheConfig {
+    pub(crate) enabled: bool,
+    pub(crate) store: Option<String>,
 }
 
 /// `api.http_cache` in the PHP package.
@@ -91,6 +101,10 @@ impl Default for Config {
                 vary: ["Api-Version", "Authorization", "Accept"]
                     .map(str::to_owned)
                     .to_vec(),
+            },
+            response_cache: ResponseCacheConfig {
+                enabled: true,
+                store: None,
             },
         }
     }
@@ -173,6 +187,21 @@ impl Config {
         self
     }
 
+    /// Whether routes with [`CacheResponse`] are cached (`api.response_cache.enabled`, on).
+    #[must_use]
+    pub const fn response_cache(mut self, enabled: bool) -> Self {
+        self.response_cache.enabled = enabled;
+        self
+    }
+
+    /// The cache store that keeps cached responses (`api.response_cache.store`), or `None` for
+    /// the default store. Pass the same name to [`response_cache::flush_in`].
+    #[must_use]
+    pub fn response_cache_store(mut self, store: Option<&str>) -> Self {
+        self.response_cache.store = store.map(str::to_owned);
+        self
+    }
+
     pub(crate) fn vary_headers(&self) -> Vec<String> {
         self.http_cache
             .vary
@@ -196,6 +225,8 @@ pub(crate) struct Context {
     pub(crate) state: Arc<State>,
     pub(crate) version: Option<(ApiVersion, Vec<Arc<dyn VersionChange>>)>,
     pub(crate) route: String,
+    /// The API client's ID, which scopes cached responses.
+    pub(crate) client: Option<String>,
 }
 
 pub(crate) struct State {
@@ -264,6 +295,7 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
         state: Arc::clone(&state),
         version: None,
         route: route_of(&request),
+        client: None,
     };
     request.extensions_mut().insert(context);
 

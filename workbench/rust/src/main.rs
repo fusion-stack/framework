@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::versioning::{Deprecated, Versions};
-use fusion_stack::{CacheControl, Config, FusionStack};
+use fusion_stack::{CacheControl, CacheResponse, Config, FusionStack};
 use laravel::prelude::*;
 
 fn resources() -> [Resource; 2] {
@@ -112,11 +112,15 @@ fn main() -> ExitCode {
                     route.get("/customers/{customer}", api::customers_show);
                     route.get("/customers/{customer}/orders", api::customer_orders);
                     route.get("/order-statuses", api::order_statuses);
-                    route.get("/orders", api::orders_index);
-                    route.post("/orders", api::orders_store);
+                    // Orders include their customer, so customer changes flush these too.
                     route
-                        .get("/orders/{order}", api::orders_show)
-                        .middleware(CacheControl::new("private, max-age=30"));
+                        .get("/orders", api::orders_index)
+                        .middleware(CacheResponse::new(60).tags(["orders", "customers"]));
+                    route.post("/orders", api::orders_store);
+                    route.get("/orders/{order}", api::orders_show).middleware((
+                        CacheControl::new("private, max-age=30"),
+                        CacheResponse::new(60).tags(["orders:{order}", "customers"]),
+                    ));
                     route.post("/orders/{order}/cancel", api::orders_cancel);
                     route.post(
                         "/orders/{order}/resend-confirmation",

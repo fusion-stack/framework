@@ -84,3 +84,66 @@
       capture: { etag: 'header:ETag' }
     - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-06-01, If-None-Match: '{{etag}}' } }
       response: { status: 200, headers: { ETag: '/^W\/"[0-9a-f]{32}"$/' } }
+
+# Response cache: GET /v1/orders (tags orders, customers) and GET /v1/orders/{order} (tags
+# orders:{order}, customers) keep their successful responses for 60 seconds. Other runs may have
+# filled the cache already, so a first request may be a hit.
+
+- name: a cached route is answered from the cache the second time
+  steps:
+    - request: { method: GET, path: '/v1/orders?page[size]=4', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, headers: { X-Response-Cache: '/^(hit|miss)$/' } }
+    - request: { method: GET, path: '/v1/orders?page[size]=4', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, headers: { X-Response-Cache: hit, X-Request-Id: '/^req_/' } }
+
+- name: every version shares the cached response, transformed for each
+  steps:
+    - request: { method: GET, path: /v1/orders/3, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+    - request: { method: GET, path: /v1/orders/3, headers: { Api-Version: 2026-06-01 } }
+      response: { status: 200, headers: { X-Response-Cache: hit, Api-Version: 2026-06-01 }, json: { data: { id: '3' } } }
+
+- name: query parameters in another order share an entry
+  steps:
+    - request: { method: GET, path: '/v1/orders?include=customer&fields[orders]=status,reference', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+    - request: { method: GET, path: '/v1/orders?fields[orders]=reference,status&include=customer', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, headers: { X-Response-Cache: hit } }
+
+- name: a write flushes the entries tagged with what it changed
+  steps:
+    - request: { method: GET, path: '/v1/orders?page[size]=3', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+    - request:
+        method: POST
+        path: /v1/orders
+        headers: { Api-Version: 2026-11-30.atlas }
+        json:
+          data:
+            type: orders
+            attributes: { total_cents: 1250, currency: gbp }
+            relationships: { customer: { data: { type: customers, id: '5' } } }
+      response: { status: 201 }
+    - request: { method: GET, path: '/v1/orders?page[size]=3', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, headers: { X-Response-Cache: miss } }
+    - request: { method: GET, path: '/v1/orders?page[size]=3', headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200, headers: { X-Response-Cache: hit } }
+
+- name: errors are not cached
+  steps:
+    - request: { method: GET, path: /v1/orders/999999, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 404, headers: { X-Response-Cache: $absent } }
+    - request: { method: GET, path: /v1/orders/999999, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 404, headers: { X-Response-Cache: $absent } }
+
+- name: routes that do not opt in are never cached
+  request: { method: GET, path: /v1/customers, headers: { Api-Version: 2026-11-30.atlas } }
+  response: { status: 200, headers: { X-Response-Cache: $absent } }
+
+- name: a cached response still answers If-None-Match with a 304
+  steps:
+    - request: { method: GET, path: /v1/orders/3, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+      capture: { etag: 'header:ETag' }
+    - request: { method: GET, path: /v1/orders/3, headers: { Api-Version: 2026-11-30.atlas, If-None-Match: '{{etag}}' } }
+      response: { status: 304, headers: { ETag: '{{etag}}', X-Response-Cache: hit } }

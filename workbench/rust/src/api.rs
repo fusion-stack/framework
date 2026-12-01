@@ -2,6 +2,7 @@
 
 use fusion_stack::errors::{ApiError, ErrorCode};
 use fusion_stack::query::{ApiQuery, Pagination};
+use fusion_stack::response_cache;
 use laravel::db::{self, col, values};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
@@ -205,6 +206,8 @@ pub async fn customers_store(request: Request) -> laravel::Result<Response> {
             "id",
         )
         .await?;
+    // The PHP playground's models flush their tags when they are saved.
+    response_cache::flush(["customers".to_owned(), format!("customers:{id}")]).await?;
     Ok(created(customers().find(&request, id).await?))
 }
 
@@ -318,6 +321,7 @@ pub async fn orders_store(request: Request) -> laravel::Result<Response> {
             "id",
         )
         .await?;
+    response_cache::flush(["orders".to_owned(), format!("orders:{id}")]).await?;
     Ok(created(orders().find(&request, id).await?))
 }
 
@@ -337,6 +341,7 @@ pub async fn orders_cancel(request: Request) -> laravel::Result<Response> {
         .filter(col("id").eq(order.id))
         .update(values! { status: "cancelled", updated_at: laravel::now().timestamp() })
         .await?;
+    response_cache::flush(["orders".to_owned(), format!("orders:{}", order.id)]).await?;
     orders().find(&request, order.id).await
 }
 
