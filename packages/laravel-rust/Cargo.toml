@@ -26,5 +26,6 @@ regex = "1"
 serde = { version = "1", features = ["derive"] }
 # Version changes rename keys in place, and responses must keep the order the handler wrote.
 serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
 ulid = "1"
 xxhash-rust = { version = "0.8", features = ["xxh3"] }

@@ -31,6 +31,7 @@
 
 pub mod errors;
 mod http_cache;
+pub mod idempotency;
 #[cfg(feature = "database")]
 pub mod query;
 mod query_string;
@@ -68,6 +69,17 @@ pub struct Config {
     pub(crate) max_include_depth: usize,
     pub(crate) http_cache: HttpCacheConfig,
     pub(crate) response_cache: ResponseCacheConfig,
+    pub(crate) idempotency: IdempotencyConfig,
+}
+
+/// `api.idempotency` in the PHP package.
+#[derive(Clone)]
+pub(crate) struct IdempotencyConfig {
+    pub(crate) enabled: bool,
+    pub(crate) methods: Vec<String>,
+    pub(crate) ttl: u64,
+    pub(crate) lock_seconds: u64,
+    pub(crate) store: Option<String>,
 }
 
 /// `api.response_cache` in the PHP package.
@@ -104,6 +116,13 @@ impl Default for Config {
             },
             response_cache: ResponseCacheConfig {
                 enabled: true,
+                store: None,
+            },
+            idempotency: IdempotencyConfig {
+                enabled: true,
+                methods: ["POST", "PATCH", "DELETE"].map(str::to_owned).to_vec(),
+                ttl: 60 * 60 * 24,
+                lock_seconds: 60,
                 store: None,
             },
         }
@@ -199,6 +218,43 @@ impl Config {
     #[must_use]
     pub fn response_cache_store(mut self, store: Option<&str>) -> Self {
         self.response_cache.store = store.map(str::to_owned);
+        self
+    }
+
+    /// Whether requests with an `Idempotency-Key` run once (`api.idempotency.enabled`, on).
+    #[must_use]
+    pub const fn idempotency(mut self, enabled: bool) -> Self {
+        self.idempotency.enabled = enabled;
+        self
+    }
+
+    /// The methods idempotency keys apply to (`api.idempotency.methods`, POST, PATCH and DELETE).
+    #[must_use]
+    pub fn idempotent_methods<I: IntoIterator<Item = S>, S: Into<String>>(
+        mut self,
+        methods: I,
+    ) -> Self {
+        self.idempotency.methods = methods
+            .into_iter()
+            .map(|method| method.into().to_uppercase())
+            .collect();
+        self
+    }
+
+    /// How long responses are kept for replays, in seconds (`api.idempotency.ttl`, a day), and how
+    /// long a request holds its key while it runs (`api.idempotency.lock_seconds`, 60).
+    #[must_use]
+    pub const fn idempotency_times(mut self, ttl: u64, lock_seconds: u64) -> Self {
+        self.idempotency.ttl = ttl;
+        self.idempotency.lock_seconds = lock_seconds;
+        self
+    }
+
+    /// The cache store that keeps idempotent responses and locks (`api.idempotency.store`), or
+    /// `None` for the default store. It must support atomic locks.
+    #[must_use]
+    pub fn idempotency_store(mut self, store: Option<&str>) -> Self {
+        self.idempotency.store = store.map(str::to_owned);
         self
     }
 
@@ -301,16 +357,23 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
 
     let mut response = match &state.registry {
         None => {
-            let (method, if_none_match) = cache_inputs(&request);
-            let response = next.run(request).await;
-            http_cache::apply(
-                &state.config,
-                &method,
-                if_none_match.as_deref(),
-                "",
-                response,
-            )
-            .await
+            let outcome = idempotency::guard(&state.config, "", request, async |request| {
+                let (method, if_none_match) = cache_inputs(&request);
+                let response = next.run(request).await;
+                http_cache::apply(
+                    &state.config,
+                    &method,
+                    if_none_match.as_deref(),
+                    "",
+                    response,
+                )
+                .await
+            })
+            .await;
+            match outcome {
+                Ok(response) => response,
+                Err(failed) => error_response(&state, failed.0, &failed.1),
+            }
         }
         Some(registry) => versioned(&state, registry, request, next).await?,
     };
@@ -361,19 +424,6 @@ async fn versioned(
                 context.version = Some((version.clone(), changes.clone()));
             }
 
-            if !changes.is_empty() {
-                let (changes, route) = (changes.clone(), route.clone());
-                request.transform_input(move |payload| {
-                    let types = versioning::document::types(&Value::Object(payload.clone()));
-                    for change in &changes {
-                        if versioning::applies_to(change.as_ref(), &types, &route) {
-                            change.transform_request(payload);
-                        }
-                    }
-                });
-            }
-
-            let (method, if_none_match) = cache_inputs(&request);
             let variant = format!(
                 "{version}\n{}",
                 changes
@@ -382,23 +432,48 @@ async fn versioned(
                     .collect::<Vec<_>>()
                     .join(",")
             );
-            let response = match legacy {
-                Some((handler, _)) => match handler(request).await {
-                    Ok(response) => response,
-                    // The error handler renders it on the way out, as it would a handler's error.
-                    Err(error) => Response::new(error),
-                },
-                None => next.run(request).await,
-            };
-            let response = http_cache::apply(
+            let outcome = idempotency::guard(
                 &state.config,
-                &method,
-                if_none_match.as_deref(),
-                &variant,
-                response,
+                &version.to_string(),
+                request,
+                async |mut request| {
+                    if !changes.is_empty() {
+                        let (changes, route) = (changes.clone(), route.clone());
+                        request.transform_input(move |payload| {
+                            let types =
+                                versioning::document::types(&Value::Object(payload.clone()));
+                            for change in &changes {
+                                if versioning::applies_to(change.as_ref(), &types, &route) {
+                                    change.transform_request(payload);
+                                }
+                            }
+                        });
+                    }
+                    let (method, if_none_match) = cache_inputs(&request);
+                    let response = match legacy {
+                        Some((handler, _)) => match handler(request).await {
+                            Ok(response) => response,
+                            // The error handler renders it on the way out, as it would a handler's error.
+                            Err(error) => Response::new(error),
+                        },
+                        None => next.run(request).await,
+                    };
+                    let response = http_cache::apply(
+                        &state.config,
+                        &method,
+                        if_none_match.as_deref(),
+                        &variant,
+                        response,
+                    )
+                    .await;
+                    transform_response(response, &changes, &route).await
+                },
             )
             .await;
-            transform_response(response, &changes, &route).await
+            match outcome {
+                Ok(response) => response,
+                Err(failed) => error_response(state, failed.0, &failed.1),
+            }
         }
     };
 

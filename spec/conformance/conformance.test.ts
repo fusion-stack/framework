@@ -13,7 +13,8 @@
 //   requires the key to be missing.
 // - an expected `{ $each: X }` matches a list whose every item matches X, and `$length` alongside
 //   it requires that many items.
-// Every error in an `errors` body must also repeat the X-Request-Id header in meta.request_id.
+// Every error in an `errors` body must also repeat the X-Request-Id header in meta.request_id,
+// except in an idempotent replay, which repeats the first response's body as it was.
 //
 // A case may have `steps` instead of one request, for behaviour that needs state, such as replays.
 // Each step's `capture` names values from its response for later steps to use as {{name}} in
@@ -126,7 +127,7 @@ async function send(step: Step, captured: Record<string, string>): Promise<strin
   if (expected.json !== undefined) problems.push(...mismatches(expected.json, body))
 
   const errors = (body as { errors?: unknown } | undefined)?.errors
-  if (Array.isArray(errors)) {
+  if (Array.isArray(errors) && response.headers.get('Idempotent-Replayed') !== 'true') {
     const id = response.headers.get('X-Request-Id')
     errors.forEach((error: { meta?: { request_id?: unknown } }, index) => {
       if (error?.meta?.request_id !== id) problems.push(`$.errors[${index}].meta.request_id: ${JSON.stringify(error?.meta?.request_id)} is not the X-Request-Id header ${JSON.stringify(id)}`)
