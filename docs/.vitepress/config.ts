@@ -10,8 +10,20 @@ export default defineConfig({
   },
   themeConfig: {
     search: { provider: 'local' },
-    nav: [{ text: 'Guides', link: '/guide/starter-kit' }],
+    nav: [
+      { text: 'Guides', link: '/guide/starter-kit' },
+      { text: 'Core concepts', link: '/concepts/versioning' },
+    ],
     sidebar: [
+      {
+        text: 'Core concepts',
+        items: [
+          { text: 'Versioning', link: '/concepts/versioning' },
+          { text: 'JSON:API', link: '/concepts/json-api' },
+          { text: 'Caching', link: '/concepts/caching' },
+          { text: 'Idempotency', link: '/concepts/idempotency' },
+        ],
+      },
       {
         text: 'Guides',
         items: [

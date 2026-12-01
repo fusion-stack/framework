@@ -1,0 +1,74 @@
+# Idempotency
+
+Networks fail. A client that sends `POST /v1/orders` and loses the connection cannot tell whether the order was created. Retrying might create it twice. Fusion Stack lets clients retry safely: they send an `Idempotency-Key` header, and every retry with the same key gets the first response back instead of running the request again.
+
+## How clients use it
+
+Send a new random key, such as a UUID, with each request that changes something, and send the same key again when retrying it:
+
+```sh
+curl -X POST localhost:8000/v1/orders \
+  -H "Authorization: Bearer fs_live_…" \
+  -H "Idempotency-Key: 9b0f6c1e-2f4a-4d0e-8a4b-3c6e1f2d7a90" \
+  -H "Content-Type: application/vnd.api+json" \
+  -d '{"data":{"type":"orders","attributes":{"total_cents":1250,"currency":"gbp"},"relationships":{"customer":{"data":{"type":"customers","id":"1"}}}}}'
+```
+
+The first request creates the order and returns `201 Created`. A retry with the same key gets the same `201` and the same body, with one extra header:
+
+```http
+HTTP/1.1 201 Created
+Idempotent-Replayed: true
+```
+
+The TypeScript client sends a key with every mutating request and reuses it when it retries; pass `idempotencyKey` to choose your own. MCP tool calls get one too.
+
+## What can go wrong
+
+| Situation | Response |
+| --- | --- |
+| The key is reused for a different request: another body, query or pinned version | `422 idempotency_key_mismatch`. Use a new key for each new request. |
+| A retry arrives while the first request is still running | `409 idempotency_in_progress`. Wait and retry. |
+| The first request failed with a `5xx` | Nothing is stored, so a retry runs the request again. |
+
+```json
+{
+  "errors": [
+    {
+      "status": "422",
+      "code": "idempotency_key_mismatch",
+      "title": "Idempotency key reused",
+      "detail": "This Idempotency-Key was used for a different request. Use a new key for each new request.",
+      "source": {
+        "header": "Idempotency-Key"
+      },
+      "meta": {
+        "request_id": "req_01m8r9qw766d933fvtbemzqrj4"
+      }
+    }
+  ]
+}
+```
+
+Only `2xx` and `4xx` responses are stored. A `4xx` is replayed because the same request would fail the same way again.
+
+## Scope
+
+Keys are scoped to the authenticated client, the method and the path, so two clients can never see each other's responses, even if they pick the same key. Requests without a client share one guest scope, so require authentication on endpoints where that matters.
+
+## Configuration
+
+```php
+// config/api.php
+'idempotency' => [
+    'enabled' => true,
+    'methods' => ['POST', 'PATCH', 'DELETE'],
+    'ttl' => 60 * 60 * 24,   // how long a response is replayed, in seconds
+    'lock_seconds' => 60,    // how long a running request holds its key
+    'store' => null,         // a cache store with atomic locks; null for the default
+],
+```
+
+The store must support atomic locks. Redis is recommended in production; the array and file stores are fine for tests and local work.
+
+Requests without an `Idempotency-Key` header run as normal. Test replays with `assertIdempotentReplay()` from the package's testing helpers.
