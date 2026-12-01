@@ -85,7 +85,7 @@ A guest gets a `401 unauthenticated`. A client without the scope gets a `403` th
 
 Granted scopes may use wildcards: `orders:*` covers every `orders:` scope, and `*` covers every scope.
 
-Scopes say what kind of thing a client may do, not which records. To limit a client to its own data, scope the query: see [limiting what a caller sees](../concepts/json-api#limiting-what-a-caller-sees).
+Scopes say what kind of thing a client may do, not which records. To limit a client to its own data, scope the query: see [limiting what a caller sees](./json-api#limiting-what-a-caller-sees).
 
 ## Other guards
 

@@ -166,7 +166,7 @@ curl localhost:8000/v1/tokens -H "Content-Type: application/vnd.api+json" \
 `plain_text_token` is sent like a key, and `abilities` are its scopes. Without `scopes` in the request, a token has every scope: it acts for the person, and can do what they can. The tokens are [Laravel Sanctum](https://laravel.com/docs/sanctum) tokens. Fusion Stack treats keys and tokens alike, so your endpoints and scopes work for both.
 
 ::: tip Scopes and records
-Scopes say what a caller may do with orders in general. Whether a person may see *this* order, such as only their own team's, is a different question, which Laravel's policies answer. The [authentication guide](../features/authentication) shows both together.
+Scopes say what a caller may do with orders in general. Whether a person may see *this* order, such as only their own team's, is a different question, which Laravel's policies answer. The [authentication guide](../concepts/authentication) shows both together.
 :::
 
 ::: details Every request now gets a 401, even with $KEY

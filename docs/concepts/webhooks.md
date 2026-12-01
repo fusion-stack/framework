@@ -69,7 +69,7 @@ Each endpoint subscribed to `order.cancelled` gets a JSON:API document of the re
 }
 ```
 
-The payload is built once, when the event is dispatched, in the latest version's shape. When versioning is on, each endpoint gets it through its version's [version changes](../concepts/versioning), the same ones API responses go through, with the version in `api_version`.
+The payload is built once, when the event is dispatched, in the latest version's shape. When versioning is on, each endpoint gets it through its version's [version changes](./versioning), the same ones API responses go through, with the version in `api_version`.
 
 ### Who gets an event
 

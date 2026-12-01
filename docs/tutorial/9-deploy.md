@@ -230,5 +230,5 @@ An API with orders and invoice emails, where every query is one you allowed, eve
 From here:
 
 - [Core concepts](../concepts/versioning) explains the ideas behind each step in more depth.
-- [Webhooks](../features/webhooks) tell other systems when an order changes.
+- [Webhooks](../concepts/webhooks) tell other systems when an order changes.
 - [MCP server](../guide/mcp) lets AI clients such as Claude use your API, with the same keys and scopes.

@@ -6,7 +6,7 @@ The headers a Fusion Stack API reads and sends. Each section links to the concep
 
 | Header | What it does |
 | --- | --- |
-| `Authorization` | `Bearer fs_live_…` with an [API key](../features/authentication), or a token from another configured guard, such as Sanctum. |
+| `Authorization` | `Bearer fs_live_…` with an [API key](../concepts/authentication), or a token from another configured guard, such as Sanctum. |
 | `Api-Version` | The [version](../concepts/versioning) to use, such as `2026-06-01`, instead of the key's pinned version or the default. Unknown versions get `400 invalid_api_version`. Ignored while versioning is off. |
 | `Idempotency-Key` | A unique value, such as a UUID, of up to 255 characters. Sending the same request again with the same key replays the first response. See [Idempotency](../concepts/idempotency). |
 | `If-None-Match` | An `ETag` from an earlier response. When it still matches, the response is `304 Not Modified` with no body. |
@@ -37,7 +37,7 @@ Vary: Api-Version, Authorization, Accept
 
 ### Rate limiting
 
-See [Rate limiting](../features/rate-limiting).
+See [Rate limiting](../concepts/rate-limiting).
 
 | Header | What it is |
 | --- | --- |
@@ -81,7 +81,7 @@ Link: <https://example.com/changelog>; rel="deprecation"; type="text/html"
 
 ## Webhook deliveries
 
-Each [webhook](../features/webhooks) is a `POST` with a JSON body and these headers:
+Each [webhook](../concepts/webhooks) is a `POST` with a JSON body and these headers:
 
 | Header | What it is |
 | --- | --- |

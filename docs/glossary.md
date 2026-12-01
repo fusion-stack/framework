@@ -4,11 +4,11 @@ Short, plain-English explanations of the terms these docs use, with a link to wh
 
 ## API key
 
-A secret string a server or integration sends to identify itself: `Authorization: Bearer fs_live_…`. Each key has its own scopes, and can be pinned to an API version and given a rate limit tier. Only a hash is stored. See [authentication](./features/authentication#api-keys).
+A secret string a server or integration sends to identify itself: `Authorization: Bearer fs_live_…`. Each key has its own scopes, and can be pinned to an API version and given a rate limit tier. Only a hash is stored. See [authentication](./concepts/authentication#api-keys).
 
 ## API reference
 
-The documentation page at `/docs`, generated from the OpenAPI document, with a switcher between API versions. See [OpenAPI and the API reference](./features/api-reference).
+The documentation page at `/docs`, generated from the OpenAPI document, with a switcher between API versions. See [OpenAPI and the API reference](./concepts/api-reference).
 
 ## Brownout
 
@@ -24,7 +24,7 @@ A string that identifies what a request asks for, built by `CacheKey` from its m
 
 ## Client
 
-Whoever is calling the API: an API key, a Sanctum token, or a user from another guard. In code it is an `ApiClient`, which holds the caller's ID, scopes, pinned version and rate limit tier. See [authentication](./features/authentication).
+Whoever is calling the API: an API key, a Sanctum token, or a user from another guard. In code it is an `ApiClient`, which holds the caller's ID, scopes, pinned version and rate limit tier. See [authentication](./concepts/authentication).
 
 ## Conditional request
 
@@ -52,7 +52,7 @@ The attributes and relationships a client asks for, such as `fields[orders]=refe
 
 ## Guard
 
-Laravel's name for a way of authenticating a request, such as API keys, Sanctum tokens or Firebase ID tokens. Fusion Stack tries the guards in `api.auth.guards` in order. See [other guards](./features/authentication#other-guards).
+Laravel's name for a way of authenticating a request, such as API keys, Sanctum tokens or Firebase ID tokens. Fusion Stack tries the guards in `api.auth.guards` in order. See [other guards](./concepts/authentication#other-guards).
 
 ## Idempotency key
 
@@ -72,7 +72,7 @@ The Model Context Protocol, which lets AI clients such as Claude call tools. `fu
 
 ## OpenAPI
 
-A standard format for describing an HTTP API: its endpoints, parameters, request bodies and responses. Fusion Stack generates an OpenAPI document from your code, and the API reference and the TypeScript client are built from it. See [OpenAPI and the API reference](./features/api-reference).
+A standard format for describing an HTTP API: its endpoints, parameters, request bodies and responses. Fusion Stack generates an OpenAPI document from your code, and the API reference and the TypeScript client are built from it. See [OpenAPI and the API reference](./concepts/api-reference).
 
 ## Pinned version
 
@@ -80,7 +80,7 @@ The API version a client gets when its request has no `Api-Version` header. API 
 
 ## Rate limit tier
 
-A named set of limits, such as `default` or `partner`, that a client is assigned to. See [rate limiting](./features/rate-limiting#tiers).
+A named set of limits, such as `default` or `partner`, that a client is assigned to. See [rate limiting](./concepts/rate-limiting#tiers).
 
 ## Release name
 
@@ -100,7 +100,7 @@ An API version that no longer works: requests for it get a `410 api_version_reti
 
 ## Scope
 
-A permission, such as `orders:read`. Each endpoint says which scopes it needs, and each client has a set of scopes; a client without a needed scope gets a `403 insufficient_scope`. See [scopes](./features/authentication#scopes).
+A permission, such as `orders:read`. Each endpoint says which scopes it needs, and each client has a set of scopes; a client without a needed scope gets a `403 insufficient_scope`. See [scopes](./concepts/authentication#scopes).
 
 ## Sunset
 
@@ -112,4 +112,4 @@ A class describing one breaking change: how to migrate requests from older clien
 
 ## Webhook
 
-A request your API sends to another system when something happens, such as an order being created, signed so the receiver can trust it. See [webhooks](./features/webhooks).
+A request your API sends to another system when something happens, such as an order being created, signed so the receiver can trust it. See [webhooks](./concepts/webhooks).

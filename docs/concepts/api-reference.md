@@ -52,7 +52,7 @@ public function describe(): array
 }
 ```
 
-Name fields as the latest version does. Older versions' documents show them under their old names, through the same [version changes](../concepts/versioning) responses go through.
+Name fields as the latest version does. Older versions' documents show them under their old names, through the same [version changes](./versioning) responses go through.
 
 ## Examples
 

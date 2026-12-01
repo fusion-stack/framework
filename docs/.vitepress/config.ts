@@ -15,7 +15,6 @@ export default defineConfig({
       { text: 'Tutorial', link: '/tutorial/', activeMatch: '^/tutorial/' },
       { text: 'Guides', link: '/guide/quickstart', activeMatch: '^/guide/' },
       { text: 'Concepts', link: '/concepts/versioning', activeMatch: '^/(concepts/|glossary)' },
-      { text: 'Features', link: '/features/authentication', activeMatch: '^/features/' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
     ],
     sidebar: {
@@ -50,17 +49,6 @@ export default defineConfig({
       ],
       '/concepts/': concepts(),
       '/glossary': concepts(),
-      '/features/': [
-        {
-          text: 'Features',
-          items: [
-            { text: 'Authentication and scopes', link: '/features/authentication' },
-            { text: 'Rate limiting', link: '/features/rate-limiting' },
-            { text: 'Webhooks', link: '/features/webhooks' },
-            { text: 'OpenAPI and the API reference', link: '/features/api-reference' },
-          ],
-        },
-      ],
       '/reference/': [
         {
           text: 'Reference',
@@ -90,8 +78,12 @@ function concepts() {
       items: [
         { text: 'Versioning', link: '/concepts/versioning' },
         { text: 'JSON:API', link: '/concepts/json-api' },
-        { text: 'Caching', link: '/concepts/caching' },
+        { text: 'Authentication and scopes', link: '/concepts/authentication' },
+        { text: 'Rate limiting', link: '/concepts/rate-limiting' },
         { text: 'Idempotency', link: '/concepts/idempotency' },
+        { text: 'Caching', link: '/concepts/caching' },
+        { text: 'Webhooks', link: '/concepts/webhooks' },
+        { text: 'OpenAPI and the API reference', link: '/concepts/api-reference' },
         { text: 'Glossary', link: '/glossary' },
       ],
     },
