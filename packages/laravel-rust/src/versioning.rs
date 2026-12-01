@@ -8,7 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use laravel::http::{Request, Response};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::errors::{ApiError, ApiErrorCode};
 use crate::time;
@@ -603,6 +603,118 @@ pub(crate) fn applies_to(change: &dyn VersionChange, types: &[String], route: &s
         || resources
             .iter()
             .any(|resource| types.iter().any(|t| t == resource) || crate::glob(resource, route))
+}
+
+const ATTRIBUTE_MARKER: &str = "\u{0}fusion-stack:attribute";
+const RELATIONSHIP_MARKER: &str = "\u{0}fusion-stack:relationship";
+
+/// The latest version's names for a resource type and, optionally, one of its attributes or
+/// relationships, given the names an older version uses. Runs each change's request transform
+/// over a probe document, oldest change first.
+pub(crate) fn upgrade_name(
+    changes: &[Arc<dyn VersionChange>],
+    route: &str,
+    kind: &str,
+    field: Option<&str>,
+) -> (String, Option<String>) {
+    let (mut kind, mut field) = (kind.to_owned(), field.map(str::to_owned));
+    for change in changes {
+        if applies_to(change.as_ref(), std::slice::from_ref(&kind), route) {
+            (kind, field) = probe(&kind, field.as_deref(), |document| {
+                if let Value::Object(payload) = document {
+                    change.transform_request(payload);
+                }
+            });
+        }
+    }
+    (kind, field)
+}
+
+/// The older version's names, given the latest names: the reverse of [`upgrade_name`], for
+/// naming fields in errors the way the client knows them.
+pub(crate) fn downgrade_name(
+    changes: &[Arc<dyn VersionChange>],
+    route: &str,
+    kind: &str,
+    field: Option<&str>,
+) -> (String, Option<String>) {
+    let (mut kind, mut field) = (kind.to_owned(), field.map(str::to_owned));
+    for change in changes.iter().rev() {
+        if applies_to(change.as_ref(), std::slice::from_ref(&kind), route) {
+            (kind, field) = probe(&kind, field.as_deref(), |document| {
+                change.transform_response(document)
+            });
+        }
+    }
+    (kind, field)
+}
+
+/// Runs a transform over a document holding one resource of the type, whose attribute and
+/// relationship named `field` hold markers, and reads the names the markers end up under. A field
+/// the change removes leaves the names as they are.
+fn probe(
+    kind: &str,
+    field: Option<&str>,
+    transform: impl Fn(&mut Value),
+) -> (String, Option<String>) {
+    let mut resource = Map::new();
+    resource.insert("type".into(), Value::String(kind.to_owned()));
+    if let Some(field) = field {
+        resource.insert("attributes".into(), json!({ field: ATTRIBUTE_MARKER }));
+        resource.insert(
+            "relationships".into(),
+            json!({ field: { "data": RELATIONSHIP_MARKER } }),
+        );
+    }
+    let mut document = json!({ "data": resource });
+    transform(&mut document);
+    let Some(data) = document.get("data").filter(|data| data.is_object()) else {
+        return (kind.to_owned(), field.map(str::to_owned));
+    };
+    let kind = data
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or(kind)
+        .to_owned();
+    let Some(field) = field else {
+        return (kind, None);
+    };
+    let attribute = data
+        .get("attributes")
+        .and_then(|attributes| find(attributes, ATTRIBUTE_MARKER));
+    let relationship = data
+        .get("relationships")
+        .and_then(|relationships| find(relationships, RELATIONSHIP_MARKER))
+        .map(|path| path.into_iter().take(1).collect::<Vec<_>>());
+    // Whichever marker moved: a field is an attribute or a relationship, not both.
+    let moved = [attribute, relationship]
+        .into_iter()
+        .flatten()
+        .find(|path| !path.is_empty() && path.as_slice() != [field.to_owned()]);
+    (
+        kind,
+        Some(moved.map_or_else(|| field.to_owned(), |path| path.join("."))),
+    )
+}
+
+/// The keys leading to `marker` inside `value`.
+fn find(value: &Value, marker: &str) -> Option<Vec<String>> {
+    match value {
+        Value::String(text) if text == marker => Some(Vec::new()),
+        Value::Object(map) => map.iter().find_map(|(key, value)| {
+            find(value, marker).map(|mut path| {
+                path.insert(0, key.clone());
+                path
+            })
+        }),
+        Value::Array(items) => items.iter().enumerate().find_map(|(index, value)| {
+            find(value, marker).map(|mut path| {
+                path.insert(0, index.to_string());
+                path
+            })
+        }),
+        _ => None,
+    }
 }
 
 /// Helpers for writing [`VersionChange`] transforms over JSON:API documents and plain JSON.

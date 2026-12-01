@@ -1,137 +1,59 @@
 //! The Laravel for Rust playground: the same `/v1` example API as the PHP playground in
 //! `workbench/php`, built with fusion-stack-laravel-rust, so `spec/conformance` runs against both.
 
-mod data;
+mod api;
+mod seeders;
 mod versioning;
 
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use fusion_stack::errors::{ApiError, CONTENT_TYPE};
+use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::versioning::{Deprecated, Versions};
 use fusion_stack::{Config, FusionStack};
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
-use serde_json::{Value, json};
 
-fn json_api(document: Value) -> Response {
-    Response::new(Json(document)).with_header("content-type", CONTENT_TYPE)
-}
-
-fn order_id(request: &Request, name: &str) -> laravel::Result<&'static data::Order> {
-    let id = request
-        .current_route()
-        .and_then(|route| route.param(name))
-        .and_then(|id| id.parse::<u64>().ok());
-    id.and_then(data::order)
-        .ok_or_else(|| ApiError::not_found().into_error())
-}
-
-async fn orders_index() -> Response {
-    json_api(json!({ "data": data::ORDERS.iter().map(data::Order::resource).collect::<Vec<_>>() }))
-}
-
-async fn orders_show(request: Request) -> laravel::Result<Response> {
-    Ok(json_api(
-        json!({ "data": order_id(&request, "order")?.resource() }),
-    ))
-}
-
-async fn customers_show(request: Request) -> laravel::Result<Response> {
-    let id = request
-        .current_route()
-        .and_then(|route| route.param("customer"))
-        .and_then(|id| id.parse::<u64>().ok());
-    let customer = id
-        .and_then(data::customer)
-        .ok_or_else(|| ApiError::not_found().into_error())?;
-    Ok(json_api(json!({ "data": customer.resource() })))
-}
-
-async fn customer_orders(request: Request) -> laravel::Result<Response> {
-    let id = request
-        .current_route()
-        .and_then(|route| route.param("customer"))
-        .and_then(|id| id.parse::<u64>().ok());
-    let customer = id
-        .and_then(data::customer)
-        .ok_or_else(|| ApiError::not_found().into_error())?;
-    let orders: Vec<Value> = data::ORDERS
-        .iter()
-        .filter(|order| order.customer_id == customer.id)
-        .map(data::Order::resource)
-        .collect();
-    Ok(json_api(json!({ "data": orders })))
-}
-
-#[laravel::input]
-struct ResendConfirmation {
-    email: Option<String>,
-}
-
-/// A plain action endpoint: validates its input and accepts the work.
-async fn resend_confirmation(request: Request) -> laravel::Result<Response> {
-    let order = order_id(&request, "order")?;
-    let location = format!("{}/v1/orders/{}", request.origin(), order.id);
-    let input: ResendConfirmation = request.parse()?;
-    let email = input
-        .email
-        .unwrap_or_else(|| "customer@example.test".to_owned());
-    let valid = email
-        .split_once('@')
-        .is_some_and(|(user, domain)| !user.is_empty() && domain.contains('.'));
-    if !valid {
-        return Err(InvalidInput::new()
-            .with("email", "The email field must be a valid email address.")
-            .into());
-    }
-    Ok(
-        Response::new(Json(json!({ "status": "queued", "to": email })))
-            .with_status(202)
-            .with_header("location", location),
-    )
-}
-
-async fn order_summary(request: Request) -> laravel::Result<Json<Value>> {
-    let order = order_id(&request, "order")?;
-    Ok(Json(
-        json!({ "reference": order.reference, "total_cents": order.total_cents }),
-    ))
-}
-
-async fn order_receipt(request: Request) -> laravel::Result<Json<Value>> {
-    let order = order_id(&request, "order")?;
-    Ok(Json(json!({
-        "reference": order.reference,
-        "lines": [{ "description": "Order total", "amount_cents": order.total_cents }],
-    })))
-}
-
-async fn order_invoice(request: Request) -> laravel::Result<Json<Value>> {
-    let order = order_id(&request, "order")?;
-    let net = order.total_cents * 5 / 6;
-    Ok(Json(json!({
-        "reference": order.reference,
-        "lines": [{ "description": "Order total", "net_cents": net, "tax_cents": order.total_cents - net }],
-        "served_by": "current route",
-    })))
-}
-
-/// GET /v1/orders/{order}/invoice as it was before 2026-11-30.atlas, frozen because the new
-/// invoice's line items cannot be turned back into the old single amount by a transform.
-pub async fn legacy_order_invoice(request: Request) -> laravel::Result<Response> {
-    let order = order_id(&request, "order")?;
-    Ok(Response::new(Json(json!({
-        "reference": order.reference,
-        "amount_cents": order.total_cents,
-        "served_by": "legacy controller",
-    }))))
+fn resources() -> [Resource; 2] {
+    [
+        Resource::new("customers", "customers")
+            .attribute("full_name", Kind::String)
+            .attribute("email", Kind::String)
+            .attribute("created_at", Kind::Timestamp)
+            .has_many("orders", "orders", "customer_id")
+            .describe("full_name", "The customer's name as they gave it.")
+            .describe("orders", "Orders the customer has placed, newest first."),
+        Resource::new("orders", "orders")
+            .attribute("reference", Kind::String)
+            .attribute("status", Kind::String)
+            .attribute("total_cents", Kind::Integer)
+            .attribute("currency", Kind::String)
+            .attribute("created_at", Kind::Timestamp)
+            .belongs_to("customer", "customers", "customer_id")
+            .describe("reference", "Shown to the customer on receipts and emails.")
+            .describe_values(
+                "status",
+                "Where the order is in fulfilment.",
+                [
+                    ("pending", "Placed, awaiting payment"),
+                    ("paid", "Paid, not yet shipped"),
+                    ("shipped", "Handed to the courier"),
+                    ("cancelled", "Cancelled before shipping"),
+                ],
+            )
+            .describe(
+                "total_cents",
+                "The order total in the smallest unit of the currency.",
+            )
+            .describe("currency", "An ISO 4217 currency code.")
+            .describe("customer", "The customer who placed the order."),
+    ]
 }
 
 fn fusion_stack() -> FusionStack {
+    let [customers, orders] = resources();
     // Versioning is on in the playground so Api-Version handling can be tried by hand.
     FusionStack::new(
-        Config::new().versions(
+        Config::new().resource(customers).resource(orders).versions(
             Versions::new("2026-11-30.atlas")
                 .default_version("2026-06-01")
                 .version("2026-06-01", vec![])
@@ -159,6 +81,10 @@ fn main() -> ExitCode {
     let provider = api.clone();
 
     Application::configure()
+        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_seeders(|seeders, _| {
+            seeders.discover(env!("CARGO_CRATE_NAME"));
+        })
         // Reached as localhost in CI and through portal hosts in orbs, so no host is singled out.
         .with_middleware(|middleware, _| {
             middleware.trust_hosts(["*"]);
@@ -179,14 +105,22 @@ fn main() -> ExitCode {
             });
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {
-                    route.get("/customers/{customer}", customers_show);
-                    route.get("/customers/{customer}/orders", customer_orders);
-                    route.get("/orders", orders_index);
-                    route.get("/orders/{order}", orders_show);
-                    route.post("/orders/{order}/resend-confirmation", resend_confirmation);
-                    route.get("/orders/{order}/summary", order_summary);
-                    route.get("/orders/{order}/receipt", order_receipt);
-                    route.get("/orders/{order}/invoice", order_invoice);
+                    route.get("/customers", api::customers_index);
+                    route.post("/customers", api::customers_store);
+                    route.get("/customers/{customer}", api::customers_show);
+                    route.get("/customers/{customer}/orders", api::customer_orders);
+                    route.get("/order-statuses", api::order_statuses);
+                    route.get("/orders", api::orders_index);
+                    route.post("/orders", api::orders_store);
+                    route.get("/orders/{order}", api::orders_show);
+                    route.post("/orders/{order}/cancel", api::orders_cancel);
+                    route.post(
+                        "/orders/{order}/resend-confirmation",
+                        api::resend_confirmation,
+                    );
+                    route.get("/orders/{order}/summary", api::order_summary);
+                    route.get("/orders/{order}/receipt", api::order_receipt);
+                    route.get("/orders/{order}/invoice", api::order_invoice);
                 });
             });
         })

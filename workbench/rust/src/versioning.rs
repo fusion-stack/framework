@@ -73,7 +73,7 @@ impl VersionChange for FreezeOrderInvoiceForOlderVersions {
     fn legacy_handlers(&self) -> Vec<(&'static str, LegacyHandler)> {
         vec![(
             "GET /v1/orders/{order}/invoice",
-            legacy(crate::legacy_order_invoice),
+            legacy(crate::api::legacy_order_invoice),
         )]
     }
 }

@@ -10,7 +10,7 @@ homepage = "https://fusion-stack.dev"
 readme = "README.md"
 keywords = ["laravel", "api", "openapi", "versioning"]
 categories = ["web-programming::http-server"]
-include = ["src/**", "resources/**", "tests/**", "README.md", "LICENSE"]
+include = ["src/**", "resources/**", "database/**", "tests/**", "build.rs", "README.md", "LICENSE"]
 
 [lib]
 name = "fusion_stack"
@@ -20,6 +20,7 @@ name = "fusion_stack"
 database = ["laravel/database"]
 
 [dependencies]
+base64 = "0.22"
 laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false }
 regex = "1"
 serde = { version = "1", features = ["derive"] }

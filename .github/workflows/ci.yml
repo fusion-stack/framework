@@ -175,8 +175,10 @@ jobs:
       - name: Serve the playground
         run: |
           cargo build -p fusion-stack-playground
-          APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false \
-            target/debug/fusion-stack-playground serve --port 8010 > /tmp/playground.log 2>&1 &
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false
+          export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc"
+          target/debug/fusion-stack-playground migrate:fresh --seed --force
+          target/debug/fusion-stack-playground serve --port 8010 > /tmp/playground.log 2>&1 &
           for _ in $(seq 60); do curl -sf localhost:8010/up >/dev/null && exit 0; sleep 1; done
           cat /tmp/playground.log; exit 1
       # The same cases the PHP playground passes.

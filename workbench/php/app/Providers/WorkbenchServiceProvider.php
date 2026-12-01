@@ -51,6 +51,9 @@ final class WorkbenchServiceProvider extends ServiceProvider
 
         // A tiny tier so the console can reach a 429 in a few clicks.
         config(['api.rate_limit.tiers.sandbox' => ['limit' => 3, 'per_seconds' => 60]]);
+        // The conformance suite sends a few hundred guest requests a minute, so guests get more than
+        // the default 60. Rate limiting itself is tried with the sandbox key.
+        config(['api.rate_limit.tiers.guest' => ['limit' => 1000, 'per_seconds' => 60]]);
         config(['api.openapi.error_codes' => [ErrorCode::class]]);
 
         // laravel/mcp rejects browser requests from origins other than localhost and app.url. The

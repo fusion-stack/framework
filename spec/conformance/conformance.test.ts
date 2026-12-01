@@ -11,17 +11,28 @@
 // - `json` is a subset of the body: objects may have more keys, arrays must have the same length,
 //   strings written as /regex/ match the value (numbers are matched as strings), and $absent
 //   requires the key to be missing.
+// - an expected `{ $each: X }` matches a list whose every item matches X, and `$length` alongside
+//   it requires that many items.
 // Every error in an `errors` body must also repeat the X-Request-Id header in meta.request_id.
+//
+// A case may have `steps` instead of one request, for behaviour that needs state, such as replays.
+// Each step's `capture` names values from its response for later steps to use as {{name}} in
+// their path, headers and JSON: `header:ETag` for a header, `json:links.next` for a body value.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
-interface Case {
-  name: string
+interface Step {
   request: { method: string; path: string; headers?: Record<string, string>; json?: unknown }
   response: { status: number; headers?: Record<string, string>; json?: unknown }
+  capture?: Record<string, string>
+}
+
+interface Case extends Partial<Step> {
+  name: string
+  steps?: Step[]
 }
 
 const ABSENT = '$absent'
@@ -40,6 +51,12 @@ export function mismatches(expected: unknown, actual: unknown, path = '$'): stri
     if (regex !== null) {
       return (typeof actual === 'string' || typeof actual === 'number') && regex.test(String(actual)) ? [] : [`${path}: ${JSON.stringify(actual)} does not match ${expected}`]
     }
+  }
+  if (expected !== null && typeof expected === 'object' && '$each' in expected) {
+    if (!Array.isArray(actual)) return [`${path}: expected a list, got ${JSON.stringify(actual)}`]
+    const { $each, $length } = expected as { $each: unknown; $length?: number }
+    const length = $length === undefined || actual.length === $length ? [] : [`${path}: expected ${$length} items, got ${actual.length}`]
+    return [...length, ...actual.flatMap((item, index) => mismatches($each, item, `${path}[${index}]`))]
   }
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual)) return [`${path}: expected a list, got ${JSON.stringify(actual)}`]
@@ -69,9 +86,27 @@ function headerMismatches(expected: Record<string, string>, headers: Headers): s
   })
 }
 
-async function send(test: Case): Promise<string[]> {
-  const { method, path, headers = {}, json } = test.request
-  const response = await fetch(baseUrl + path, {
+/** Replaces {{name}} with captured values, in strings anywhere inside `value`. */
+function fill<T>(value: T, captured: Record<string, string>): T {
+  if (typeof value === 'string') return value.replace(/\{\{(\w+)\}\}/g, (_, name: string) => captured[name] ?? `{{${name}}}`) as T
+  if (Array.isArray(value)) return value.map((item) => fill(item, captured)) as T
+  if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fill(item, captured)])) as T
+  return value
+}
+
+/** A captured value: `header:Name`, or `json:a.b.0.c` for a value in the body. */
+function read(source: string, headers: Headers, body: unknown): string | undefined {
+  const [kind, path] = [source.slice(0, source.indexOf(':')), source.slice(source.indexOf(':') + 1)]
+  if (kind === 'header') return headers.get(path) ?? undefined
+  const value = path.split('.').reduce<unknown>((value, key) => (value !== null && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined), body)
+  return value === undefined || value === null ? undefined : String(value)
+}
+
+async function send(step: Step, captured: Record<string, string>): Promise<string[]> {
+  const { method, path, headers = {}, json } = fill(step.request, captured)
+  // An absolute URL, such as a captured page link, is followed as it is.
+  const url = /^https?:\/\//.test(path) ? path : baseUrl + path
+  const response = await fetch(url, {
     method,
     redirect: 'manual',
     headers: { Accept: 'application/json', ...(json === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
@@ -85,9 +120,10 @@ async function send(test: Case): Promise<string[]> {
     body = text
   }
 
-  const problems = response.status === test.response.status ? [] : [`status: expected ${test.response.status}, got ${response.status}`]
-  problems.push(...headerMismatches(test.response.headers ?? {}, response.headers))
-  if (test.response.json !== undefined) problems.push(...mismatches(test.response.json, body))
+  const expected = fill(step.response, captured)
+  const problems = response.status === expected.status ? [] : [`status: expected ${expected.status}, got ${response.status}`]
+  problems.push(...headerMismatches(expected.headers ?? {}, response.headers))
+  if (expected.json !== undefined) problems.push(...mismatches(expected.json, body))
 
   const errors = (body as { errors?: unknown } | undefined)?.errors
   if (Array.isArray(errors)) {
@@ -97,7 +133,23 @@ async function send(test: Case): Promise<string[]> {
     })
   }
 
-  return problems.length === 0 ? [] : [...problems, `body: ${text.slice(0, 2000)}`]
+  for (const [name, source] of Object.entries(step.capture ?? {})) {
+    const value = read(source, response.headers, body)
+    if (value === undefined) problems.push(`capture ${name}: ${source} is missing`)
+    else captured[name] = value
+  }
+
+  return problems.length === 0 ? [] : [...problems, `${method} ${path}`, `body: ${text.slice(0, 2000)}`]
+}
+
+async function run(test: Case): Promise<string[]> {
+  const steps = test.steps ?? [{ request: test.request!, response: test.response! }]
+  const captured: Record<string, string> = {}
+  for (const [index, step] of steps.entries()) {
+    const problems = await send(step, captured)
+    if (problems.length > 0) return steps.length === 1 ? problems : [`step ${index + 1}:`, ...problems]
+  }
+  return []
 }
 
 for (const file of files) {
@@ -106,7 +158,7 @@ for (const file of files) {
   describe.skipIf(baseUrl === undefined)(file, () => {
     for (const test of cases) {
       it(test.name, async () => {
-        expect(await send(test)).toEqual([])
+        expect(await run(test)).toEqual([])
       })
     }
   })

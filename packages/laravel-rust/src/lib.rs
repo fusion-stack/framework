@@ -30,7 +30,11 @@
 //! ```
 
 pub mod errors;
+#[cfg(feature = "database")]
+pub mod query;
+mod query_string;
 pub mod request_id;
+pub mod resources;
 mod time;
 pub mod versioning;
 
@@ -44,7 +48,8 @@ use laravel::http::{Middleware, Next, Request, Response};
 use serde_json::Value;
 
 use crate::errors::ApiError;
-use crate::versioning::{ApiVersion, Registry, Versions};
+use crate::resources::Resource;
+use crate::versioning::{ApiVersion, Registry, VersionChange, Versions};
 
 /// Fusion Stack's settings, mirroring `config/api.php` in the PHP package.
 #[derive(Clone)]
@@ -52,6 +57,10 @@ pub struct Config {
     pub(crate) request_ids: bool,
     pub(crate) error_paths: Vec<String>,
     versions: Option<Versions>,
+    pub(crate) resources: Vec<Resource>,
+    pub(crate) page_size: u64,
+    pub(crate) max_page_size: u64,
+    pub(crate) max_include_depth: usize,
 }
 
 impl Default for Config {
@@ -60,6 +69,10 @@ impl Default for Config {
             request_ids: true,
             error_paths: vec!["*".to_owned()],
             versions: None,
+            resources: Vec::new(),
+            page_size: 25,
+            max_page_size: 100,
+            max_include_depth: 3,
         }
     }
 }
@@ -91,6 +104,43 @@ impl Config {
         self.versions = Some(versions);
         self
     }
+
+    /// Registers a JSON:API resource type, for queries, includes and the OpenAPI document.
+    #[must_use]
+    pub fn resource(mut self, resource: Resource) -> Self {
+        self.resources.retain(|known| known.kind != resource.kind);
+        self.resources.push(resource);
+        self
+    }
+
+    /// The page size when a request sets none (`api.query.page_size`, 25), and the largest a
+    /// request may ask for (`api.query.max_page_size`, 100).
+    #[must_use]
+    pub const fn page_sizes(mut self, default: u64, max: u64) -> Self {
+        self.page_size = default;
+        self.max_page_size = max;
+        self
+    }
+
+    /// How deep `include` paths may nest (`api.query.max_include_depth`, 3).
+    #[must_use]
+    pub const fn max_include_depth(mut self, depth: usize) -> Self {
+        self.max_include_depth = depth;
+        self
+    }
+
+    pub(crate) fn resource_named(&self, kind: &str) -> Option<&Resource> {
+        self.resources.iter().find(|resource| resource.kind == kind)
+    }
+}
+
+/// What the middleware learned about a request, for handlers' queries: the configuration, the
+/// resolved version with the changes newer than it, and the route's name.
+#[derive(Clone)]
+pub(crate) struct Context {
+    pub(crate) state: Arc<State>,
+    pub(crate) version: Option<(ApiVersion, Vec<Arc<dyn VersionChange>>)>,
+    pub(crate) route: String,
 }
 
 pub(crate) struct State {
@@ -124,6 +174,10 @@ impl ServiceProvider for FusionStack {
             errors::render(&state, response, error, request)
         });
         app.middleware().append(errors::AllowHeader);
+        // The api_keys, api_version_usage and webhook tables, as the PHP package's migrations make them.
+        #[cfg(feature = "database")]
+        app.migrations()
+            .add(laravel::db::migrations!("database/migrations"));
     }
 }
 
@@ -150,6 +204,12 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
         .config
         .request_ids
         .then(|| request_id::assign(&mut request));
+    let context = Context {
+        state: Arc::clone(&state),
+        version: None,
+        route: route_of(&request),
+    };
+    request.extensions_mut().insert(context);
 
     let mut response = match &state.registry {
         None => next.run(request).await,
@@ -191,6 +251,9 @@ async fn versioned(
             let legacy = registry.legacy_handler(&route, &version);
             let before = legacy.as_ref().map(|(_, date)| date.clone());
             let changes = registry.changes_after(&version, before.as_deref());
+            if let Some(context) = request.extensions_mut().get_mut::<Context>() {
+                context.version = Some((version.clone(), changes.clone()));
+            }
 
             if !changes.is_empty() {
                 let (changes, route) = (changes.clone(), route.clone());

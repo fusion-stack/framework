@@ -13,17 +13,19 @@ services:
       description: Request console for the workbench API built with fusion-stack/laravel. Restarting the service reseeds the database.
   playground-rust:
     # The same /v1 API as playground, served by workbench/rust with fusion-stack-laravel-rust.
-    # Its data is in memory, so restarting resets it.
+    # Rebuilds its SQLite database with the same seed data on every start.
     command: >-
       PATH="$HOME/.cargo/bin:$PATH" cargo build -p fusion-stack-playground &&
-      APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false
-      APP_URL="$PUBLIC_URL" target/debug/fusion-stack-playground serve --host 0.0.0.0 --port "$PORT"
+      export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=local APP_DEBUG=false
+      DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc" APP_URL="$PUBLIC_URL" &&
+      target/debug/fusion-stack-playground migrate:fresh --seed --force &&
+      target/debug/fusion-stack-playground serve --host 0.0.0.0 --port "$PORT"
     port: 8010
     health: /up
     portal:
       url: /
       title: Rust playground API
-      description: Request console for the workbench API built with fusion-stack-laravel-rust (Laravel for Rust).
+      description: Request console for the workbench API built with fusion-stack-laravel-rust (Laravel for Rust). Restarting the service reseeds the database.
   nuxt:
     # The @fusion-stack/nuxt playground app, calling the playground API (SSR direct, browser via a Nitro proxy).
     command: >-
