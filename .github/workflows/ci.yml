@@ -116,4 +116,4 @@ jobs:
       # commit's packages, and checks each output the pages show.
       - run: bin/tutorial-test
       # The same for the guide to adding Fusion Stack to an existing Laravel app.
-      - run: bin/tutorial-test docs/guide/existing-app.md
+      - run: bin/tutorial-test docs/getting-started/existing-app.md

@@ -35,7 +35,7 @@ bootstrap/app.php … API routes already registered
 - It publishes `config/api.php`, with JSON:API error rendering limited to your API's paths (`errors.paths` is `['api/*']`), so web pages keep Laravel's error pages.
 - It leaves an existing `routes/api.php` alone. Without one, it creates it and registers it in `bootstrap/app.php`, as `install:api` would.
 - It offers to run three migrations, for API keys, version usage and webhooks. They only add tables.
-- It asks whether to install the [MCP server](./mcp). You can add it later.
+- It asks whether to install the [MCP server](../guide/mcp). You can add it later.
 
 ## 2. Add a `v1` group
 
@@ -66,19 +66,19 @@ Fusion Stack's features come from the `fusion-stack` middleware group: request I
 An endpoint has three parts: a resource that says what clients see, a query that says what they may filter and sort by, and a controller action.
 
 ::: code-group
-<<< @/guide/code/existing-app/UserResource.php [app/Http/Resources/UserResource.php]
+<<< @/getting-started/code/existing-app/UserResource.php [app/Http/Resources/UserResource.php]
 :::
 
 The resource lists only `name` and `created_at`, so the users' emails and passwords never reach the API. `#[Describe]` documents each field in the API reference.
 
 ::: code-group
-<<< @/guide/code/existing-app/UserQuery.php [app/Http/Queries/UserQuery.php]
+<<< @/getting-started/code/existing-app/UserQuery.php [app/Http/Queries/UserQuery.php]
 :::
 
 Clients may sort by `name` or `created_at`, and get a `400` for anything else. The [queries reference](../reference/queries) covers includes, filters and pagination.
 
 ::: code-group
-<<< @/guide/code/existing-app/UserController.php [app/Http/Controllers/Api/UserController.php]
+<<< @/getting-started/code/existing-app/UserController.php [app/Http/Controllers/Api/UserController.php]
 :::
 
 `#[RequiresScope]` lets only clients with the `users:read` scope in. Others get a `401` or `403`. `#[Endpoint]` names it in the reference.

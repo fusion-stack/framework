@@ -12,35 +12,18 @@ export default defineConfig({
     search: { provider: 'local' },
     // The top nav picks a section; the sidebar lists only that section's pages.
     nav: [
-      { text: 'Tutorial', link: '/tutorial/', activeMatch: '^/tutorial/' },
-      { text: 'Guides', link: '/guide/quickstart', activeMatch: '^/guide/' },
+      { text: 'Getting started', link: '/tutorial/', activeMatch: '^/(tutorial|getting-started)/' },
+      { text: 'Guides', link: '/guide/starter-kit', activeMatch: '^/guide/' },
       { text: 'Concepts', link: '/concepts/versioning', activeMatch: '^/(concepts/|glossary)' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
     ],
     sidebar: {
-      '/tutorial/': [
-        {
-          text: 'Build your first API',
-          items: [
-            { text: 'Introduction', link: '/tutorial/' },
-            { text: '1. Prerequisites', link: '/tutorial/1-prerequisites' },
-            { text: '2. Create the project', link: '/tutorial/2-create-the-project' },
-            { text: '3. Your first resource', link: '/tutorial/3-your-first-resource' },
-            { text: '4. Filters, sorts and includes', link: '/tutorial/4-filtering-sorting-and-includes' },
-            { text: '5. Authentication and scopes', link: '/tutorial/5-authentication-and-scopes' },
-            { text: '6. A custom action', link: '/tutorial/6-a-custom-action' },
-            { text: '7. The SDK and a Nuxt page', link: '/tutorial/7-sdk-and-nuxt' },
-            { text: '8. A breaking change', link: '/tutorial/8-your-first-breaking-change' },
-            { text: '9. Deploy', link: '/tutorial/9-deploy' },
-          ],
-        },
-      ],
+      '/tutorial/': gettingStarted(),
+      '/getting-started/': gettingStarted(),
       '/guide/': [
         {
           text: 'Guides',
           items: [
-            { text: 'Quickstart', link: '/guide/quickstart' },
-            { text: 'Add to an existing app', link: '/guide/existing-app' },
             { text: 'Starter kit', link: '/guide/starter-kit' },
             { text: 'Client project setup', link: '/guide/client-setup' },
             { text: 'MCP server', link: '/guide/mcp' },
@@ -85,6 +68,33 @@ function concepts() {
         { text: 'Webhooks', link: '/concepts/webhooks' },
         { text: 'OpenAPI and the API reference', link: '/concepts/api-reference' },
         { text: 'Glossary', link: '/glossary' },
+      ],
+    },
+  ];
+}
+
+function gettingStarted() {
+  return [
+    {
+      text: 'Getting started',
+      items: [
+        { text: 'Quickstart', link: '/getting-started/quickstart' },
+        { text: 'Add to an existing app', link: '/getting-started/existing-app' },
+      ],
+    },
+    {
+      text: 'Build your first API',
+      items: [
+        { text: 'Introduction', link: '/tutorial/' },
+        { text: '1. Prerequisites', link: '/tutorial/1-prerequisites' },
+        { text: '2. Create the project', link: '/tutorial/2-create-the-project' },
+        { text: '3. Your first resource', link: '/tutorial/3-your-first-resource' },
+        { text: '4. Filters, sorts and includes', link: '/tutorial/4-filtering-sorting-and-includes' },
+        { text: '5. Authentication and scopes', link: '/tutorial/5-authentication-and-scopes' },
+        { text: '6. A custom action', link: '/tutorial/6-a-custom-action' },
+        { text: '7. The SDK and a Nuxt page', link: '/tutorial/7-sdk-and-nuxt' },
+        { text: '8. A breaking change', link: '/tutorial/8-your-first-breaking-change' },
+        { text: '9. Deploy', link: '/tutorial/9-deploy' },
       ],
     },
   ];

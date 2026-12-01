@@ -21,7 +21,7 @@
 // Needs PHP, Composer, Node 22+ and git, and ports 3000, 3080, 4873, 8000 and 8080 free.
 //
 // Usage: bin/tutorial-test [last step], or bin/tutorial-test <page.md> to run one guide page the
-// same way, such as docs/guide/existing-app.md. Keeps the project, and prints where it is. The
+// same way, such as docs/getting-started/existing-app.md. Keeps the project, and prints where it is. The
 // project is the folder shop, or the one <!-- test: project <folder> --> names.
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';

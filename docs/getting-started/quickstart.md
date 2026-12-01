@@ -12,7 +12,7 @@ cd my-api
 php artisan serve
 ```
 
-This creates an API-only app with the defaults: no MCP server and no webhooks. Leave out `--api --yes` to be asked instead, including whether you want a Nuxt frontend. The [starter kit guide](./starter-kit) explains each choice.
+This creates an API-only app with the defaults: no MCP server and no webhooks. Leave out `--api --yes` to be asked instead, including whether you want a Nuxt frontend. The [starter kit guide](../guide/starter-kit) explains each choice.
 
 `http://localhost:8000/docs` is the API reference, generated from your code.
 
@@ -58,4 +58,4 @@ Run `composer check` for Pint, PHPStan and the tests, and `composer api` to chec
 
 - [Build your first API](../tutorial/): the same steps and more, one at a time.
 - [Core concepts](../concepts/versioning): versioning, JSON:API, caching and idempotency.
-- [Client project setup](./client-setup): a typed TypeScript client for a frontend.
+- [Client project setup](../guide/client-setup): a typed TypeScript client for a frontend.

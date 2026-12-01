@@ -11,5 +11,5 @@ hero:
       link: /tutorial/
     - theme: alt
       text: Quickstart
-      link: /guide/quickstart
+      link: /getting-started/quickstart
 ---
