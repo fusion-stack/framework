@@ -10,11 +10,12 @@ export default defineConfig({
   },
   themeConfig: {
     search: { provider: 'local' },
-    nav: [{ text: 'Guides', link: '/guide/client-setup' }],
+    nav: [{ text: 'Guides', link: '/guide/starter-kit' }],
     sidebar: [
       {
         text: 'Guides',
         items: [
+          { text: 'Starter kit', link: '/guide/starter-kit' },
           { text: 'Client project setup', link: '/guide/client-setup' },
           { text: 'MCP server', link: '/guide/mcp' },
         ],
