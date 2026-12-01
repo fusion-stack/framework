@@ -252,4 +252,4 @@ $305.00
 
 Each client upgrades in its own time, and a breaking change no longer has to break anyone. When no one uses an old version any more, `php artisan api:version:usage` shows you, and you can retire it.
 
-Next: deploy, which is being written.
+Next: [deploy](./9-deploy).

@@ -149,7 +149,7 @@ npm run api
 
 This checks every endpoint is described, writes `api/openapi.json` and regenerates `packages/client/index.ts`. `npm run typecheck` then shows the places in `web/` your change affects. Commit the three together, so a pull request shows an API change and what it means for the frontend in one diff. CI fails when they are out of date.
 
-- `web/nuxt.config.ts` sets the API's URL. Server-side rendering calls the API directly; the browser calls `/v1` on the web app, which Nuxt proxies to the API, so there is no CORS to set up. In production, set `API_URL`.
+- `web/nuxt.config.ts` sets the API's URL. Server-side rendering calls the API directly; the browser calls `/v1` on the web app, which Nuxt proxies to the API, so there is no CORS to set up. In production, set `API_URL` when you build, such as `API_URL=https://api.example.com npm run build`: the proxy and server rendering keep the URL the build had.
 - `web/app/pages/login.vue` posts to `/v1/tokens` and keeps the Sanctum token in a cookie, which [`@fusion-stack/nuxt`](./client-setup) sends with every request. `web/app/middleware/auth.global.ts` sends signed-out visitors to the sign-in page.
 - `web/app/pages/index.vue` lists, filters, pages, creates and deletes teams with the generated endpoints.
 - The client sends the API version it was generated from as `Api-Version`, so responses always match its types.

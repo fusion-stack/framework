@@ -18,7 +18,7 @@
 // The packages are not published, so npm create, npm install and composer create-project resolve
 // them from here: the JS packages are published to a throwaway local registry (Verdaccio), and
 // Composer uses path repositories. The full stack template is copied from packages/starter-nuxt.
-// Needs PHP, Composer and Node 22+, and ports 3000, 4873 and 8000 free.
+// Needs PHP, Composer, Node 22+ and git, and ports 3000, 3080, 4873, 8000 and 8080 free.
 //
 // Usage: bin/tutorial-test [last step]. Keeps the project, and prints where it is.
 import { execFileSync, spawn } from 'node:child_process';
@@ -116,6 +116,8 @@ async function usePackagesFromHere() {
   // Readers get the template from GitHub, which has this commit only once it is released.
   terminal.env.CREATE_FUSION_STACK_TEMPLATE = join(root, 'packages', 'starter-nuxt');
   terminal.env.NO_COLOR = '1';
+  // The tutorial commits the project; CI machines have no git identity.
+  Object.assign(terminal.env, { GIT_AUTHOR_NAME: 'Tutorial', GIT_AUTHOR_EMAIL: 'tutorial@example.com', GIT_COMMITTER_NAME: 'Tutorial', GIT_COMMITTER_EMAIL: 'tutorial@example.com' });
 }
 
 async function runPage(file) {
@@ -264,7 +266,9 @@ function writeProjectFile(source, path, where) {
 
 /** The file in the project a title names. A "…" in it matches the file the reader generated. */
 function resolveProjectPath(path, where) {
-  const target = join(work, 'shop', path);
+  // Titles name files in the project, or in a folder beside it, such as the production copy.
+  const top = path.split('/')[0];
+  const target = existsSync(join(work, top)) && !existsSync(join(work, 'shop', top)) ? join(work, path) : join(work, 'shop', path);
 
   if (!path.includes('…')) {
     return target;
