@@ -16,7 +16,7 @@ Always write the full name "Fusion Stack", never just "Fusion".
 
 Run from the repository root.
 
-- `composer test` runs Pest for each PHP package (`--testsuite=laravel` and `--testsuite=mcp`); `composer analyse` runs PHPStan (level max); `composer lint` checks Pint style and `composer format` fixes it. `composer check` runs all three.
+- `composer test` runs Pest for each PHP package (`--testsuite=laravel` and `--testsuite=mcp`); `composer analyse` runs PHPStan (level max); `composer lint` checks Pint style and `composer format` fixes it. `composer check` runs all three. `composer bench` runs the versioning benchmark (`tests/Benchmark`, Pest group `benchmark`, left out of `composer test`), as CI does. `OctaneTest` serves requests through Octane's worker to catch state leaking between requests; run it after adding singletons, statics or long-lived services.
 - `composer build` recreates and seeds the playground SQLite database; `composer serve` builds and serves it.
 - `vendor/bin/testbench <command>` runs artisan commands against the playground app, e.g. `vendor/bin/testbench route:list` or `vendor/bin/testbench api:version:list`. The playground sets its versions in `WorkbenchServiceProvider`, not a config file, so `api:version:make` and `api:version:release` (which edit `config/api.php`) are exercised by tests instead.
 - `npm run build`, `npm run typecheck` and `npm test` cover the JS workspaces. Build first: `@fusion-stack/nuxt` uses `@fusion-stack/client`'s `dist`. `FUSION_STACK_API_URL=http://localhost:8000 npm test` also runs the SDK's tests against the running playground.
