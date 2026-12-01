@@ -1,4 +1,21 @@
-# @fusion-stack/nuxt
+<p align="center">
+  <a href="https://fusion-stack.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/fusion-stack/framework/main/docs/public/logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/fusion-stack/framework/main/docs/public/logo-light.svg" alt="Fusion Stack" width="56" height="56">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">@fusion-stack/nuxt</h1>
+
+<p align="center">The Nuxt module for Fusion Stack APIs.</p>
+
+<p align="center">
+  <a href="https://fusion-stack.dev">Documentation</a> ·
+  <a href="https://github.com/fusion-stack/framework">GitHub</a> ·
+  <a href="https://github.com/fusion-stack/framework/blob/main/LICENSE">MIT license</a>
+</p>
 
 Nuxt module for APIs built with [Fusion Stack](https://fusion-stack.dev): runtime config, auth token handling, `useApi()` and SSR-safe `useApiData()`, on top of [`@fusion-stack/client`](../sdk-ts).
 

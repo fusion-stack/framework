@@ -1,4 +1,21 @@
-# @fusion-stack/client
+<p align="center">
+  <a href="https://fusion-stack.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/fusion-stack/framework/main/docs/public/logo-dark.svg">
+      <img src="https://raw.githubusercontent.com/fusion-stack/framework/main/docs/public/logo-light.svg" alt="Fusion Stack" width="56" height="56">
+    </picture>
+  </a>
+</p>
+
+<h1 align="center">@fusion-stack/client</h1>
+
+<p align="center">The typed TypeScript client for Fusion Stack APIs.</p>
+
+<p align="center">
+  <a href="https://fusion-stack.dev">Documentation</a> ·
+  <a href="https://github.com/fusion-stack/framework">GitHub</a> ·
+  <a href="https://github.com/fusion-stack/framework/blob/main/LICENSE">MIT license</a>
+</p>
 
 The TypeScript runtime and client generator for APIs built with [Fusion Stack](https://fusion-stack.dev). It has no dependencies beyond `fetch`, so it runs in browsers, Node 20+, Nuxt SSR and React Native.
 
