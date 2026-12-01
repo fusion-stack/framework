@@ -13,7 +13,7 @@ export default defineConfig({
     // The top nav picks a section; the sidebar lists only that section's pages.
     nav: [
       { text: 'Getting started', link: '/tutorial/', activeMatch: '^/(tutorial|getting-started)/' },
-      { text: 'Guides', link: '/guide/starter-kit', activeMatch: '^/guide/' },
+      { text: 'Guides', link: '/guide/calling-the-api', activeMatch: '^/guide/' },
       { text: 'Concepts', link: '/concepts/versioning', activeMatch: '^/(concepts/|glossary)' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
     ],
@@ -24,6 +24,7 @@ export default defineConfig({
         {
           text: 'Guides',
           items: [
+            { text: 'Calling the API', link: '/guide/calling-the-api' },
             { text: 'Starter kit', link: '/guide/starter-kit' },
             { text: 'Client project setup', link: '/guide/client-setup' },
             { text: 'MCP server', link: '/guide/mcp' },

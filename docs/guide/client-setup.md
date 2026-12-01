@@ -11,6 +11,8 @@ The workflow is always the same:
 
 What changes between projects is where the generated client lives and how frontends receive it. Pick one of the [distribution options](#distribution-options) below.
 
+Calling the API from another language, or without a generated client? See [Calling the API](./calling-the-api).
+
 ## Generate the client
 
 ```sh
