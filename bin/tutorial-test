@@ -5,7 +5,7 @@
 // - a ```sh block runs in bash. cd and export carry over to later blocks, as in a terminal.
 // - a ```json or ```text block straight after it is the output the reader is told to expect, and
 //   must match: "…" stands for anything, and ISO times and request IDs match any other.
-// - <<< @/tutorial/code/<file> [<path>] writes that file to <path> in the project. A "…" in
+// - <<< @/tutorial/code/<file> [<path>] (any file under docs/) writes that file to <path> in the project. A "…" in
 //   <path> matches the file the reader generated, such as a migration's timestamp.
 // - a ```diff [<path>] block edits <path>: its context and - lines, which must appear once,
 //   become its context and + lines.
@@ -20,15 +20,18 @@
 // Composer uses path repositories. The full stack template is copied from packages/starter-nuxt.
 // Needs PHP, Composer, Node 22+ and git, and ports 3000, 3080, 4873, 8000 and 8080 free.
 //
-// Usage: bin/tutorial-test [last step]. Keeps the project, and prints where it is.
+// Usage: bin/tutorial-test [last step], or bin/tutorial-test <page.md> to run one guide page the
+// same way, such as docs/guide/existing-app.md. Keeps the project, and prints where it is. The
+// project is the folder shop, or the one <!-- test: project <folder> --> names.
 import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const pages = join(root, 'docs', 'tutorial');
-const lastStep = Number(process.argv[2] ?? Infinity);
+const page = process.argv[2]?.endsWith('.md') ? resolve(process.argv[2]) : undefined;
+const pages = page ? dirname(page) : join(root, 'docs', 'tutorial');
+const lastStep = page ? Infinity : Number(process.argv[2] ?? Infinity);
 const work = mkdtempSync(join(tmpdir(), 'fusion-stack-tutorial-'));
 const background = [];
 
@@ -36,6 +39,7 @@ const background = [];
 const terminal = { cwd: work, env: { ...process.env } };
 let lastKey;
 let lastWrite = 0;
+let project = 'shop';
 
 process.on('exit', () => {
   for (const child of background) {
@@ -49,14 +53,14 @@ process.on('SIGINT', () => process.exit(130));
 try {
   await usePackagesFromHere();
 
-  const steps = readdirSync(pages).filter((file) => /^\d+-.*\.md$/.test(file)).sort((a, b) => parseInt(a) - parseInt(b));
+  const steps = page ? [basename(page)] : readdirSync(pages).filter((file) => /^\d+-.*\.md$/.test(file)).sort((a, b) => parseInt(a) - parseInt(b));
 
-  for (const file of steps.filter((file) => parseInt(file) <= lastStep)) {
+  for (const file of steps.filter((file) => page || parseInt(file) <= lastStep)) {
     console.log(`\n=== ${file}`);
     await runPage(file);
   }
 
-  console.log(`\nThe tutorial works. The project is in ${join(work, 'shop')}.`);
+  console.log(`\n${page ? relative(root, page) : 'The tutorial'} works. The project is in ${join(work, project)}.`);
   process.exit(0);
 } catch (error) {
   console.error(`\n${error instanceof Error ? error.message : error}\n\nThe project is in ${work}.`);
@@ -128,7 +132,7 @@ async function runPage(file) {
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const where = `docs/tutorial/${file}:${i + 1}`;
+    const where = `${relative(root, join(pages, file))}:${i + 1}`;
     const container = line.match(/^:::+\s*(\S*)/);
 
     if (container) {
@@ -145,15 +149,20 @@ async function runPage(file) {
     const skipped = containers.includes(true);
     const comment = line.match(/^<!--\s*test:\s*(.*?)\s*-->$/);
 
+    if (comment?.[1].startsWith('project ')) {
+      project = comment[1].slice('project '.length);
+      continue;
+    }
+
     if (comment) {
       directive = comment[1];
       continue;
     }
 
-    const include = line.match(/^<<< @\/tutorial\/code\/(\S+?)(?:\{[^}]*\})? \[(.+)\]$/);
+    const include = line.match(/^<<< @\/(\S+?)(?:\{[^}]*\})? \[(.+)\]$/);
 
     if (include && !skipped) {
-      writeProjectFile(join(pages, 'code', include[1]), include[2], where);
+      writeProjectFile(join(root, 'docs', include[1]), include[2], where);
       previous = undefined;
       directive = undefined;
       continue;
@@ -188,7 +197,7 @@ async function runPage(file) {
     }
 
     if (title) {
-      throw new Error(`${where}: put files in docs/tutorial/code and include them with <<<, or show a change as a diff, so this test writes them.`);
+      throw new Error(`${where}: put files in a code folder beside the page and include them with <<<, or show a change as a diff, so this test writes them.`);
     }
 
     if (language === 'sh') {
@@ -268,7 +277,7 @@ function writeProjectFile(source, path, where) {
 function resolveProjectPath(path, where) {
   // Titles name files in the project, or in a folder beside it, such as the production copy.
   const top = path.split('/')[0];
-  const target = existsSync(join(work, top)) && !existsSync(join(work, 'shop', top)) ? join(work, path) : join(work, 'shop', path);
+  const target = existsSync(join(work, top)) && !existsSync(join(work, project, top)) ? join(work, path) : join(work, project, path);
 
   if (!path.includes('…')) {
     return target;
