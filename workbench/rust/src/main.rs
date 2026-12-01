@@ -159,6 +159,10 @@ fn main() -> ExitCode {
     let provider = api.clone();
 
     Application::configure()
+        // Reached as localhost in CI and through portal hosts in orbs, so no host is singled out.
+        .with_middleware(|middleware, _| {
+            middleware.trust_hosts(["*"]);
+        })
         .with_providers(move |providers| {
             providers.add(provider);
         })
