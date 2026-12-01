@@ -14,6 +14,7 @@ export default defineConfig({
       { text: 'Getting started', link: '/guide/getting-started' },
       { text: 'Guides', link: '/guide/starter-kit' },
       { text: 'Core concepts', link: '/concepts/versioning' },
+      { text: 'Features', link: '/features/authentication' },
     ],
     sidebar: [
       {
@@ -32,6 +33,15 @@ export default defineConfig({
           { text: 'JSON:API', link: '/concepts/json-api' },
           { text: 'Caching', link: '/concepts/caching' },
           { text: 'Idempotency', link: '/concepts/idempotency' },
+        ],
+      },
+      {
+        text: 'Features',
+        items: [
+          { text: 'Authentication and scopes', link: '/features/authentication' },
+          { text: 'Rate limiting', link: '/features/rate-limiting' },
+          { text: 'Webhooks', link: '/features/webhooks' },
+          { text: 'OpenAPI and the API reference', link: '/features/api-reference' },
         ],
       },
     ],
