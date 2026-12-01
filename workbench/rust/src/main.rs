@@ -120,6 +120,18 @@ fn main() -> ExitCode {
                 route.get("/webhooks", api::webhooks_overview);
                 // The OpenAPI document. ?version=2026-06-01 for an older version.
                 route.get("/openapi.json", fusion_stack::openapi::serve);
+                // The changelog, as `api:changelog` generates it.
+                route.get("/changelog.md", async || {
+                    (
+                        [(
+                            laravel::http::header::CONTENT_TYPE,
+                            "text/markdown; charset=utf-8",
+                        )],
+                        fusion_stack::docs::markdown(false),
+                    )
+                });
+                // The API reference at /docs, with each version's document and the changelog.
+                fusion_stack::docs::routes(route);
             });
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {

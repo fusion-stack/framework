@@ -408,8 +408,44 @@ impl Registry {
         }
     }
 
-    fn is_unreleased(&self, version: &ApiVersion) -> bool {
+    pub(crate) fn is_unreleased(&self, version: &ApiVersion) -> bool {
         version.date > self.latest.date
+    }
+
+    /// Every known version with the changes it introduced, newest first.
+    pub(crate) fn history(&self) -> Vec<(&ApiVersion, &[Arc<dyn VersionChange>])> {
+        self.versions
+            .iter()
+            .rev()
+            .map(|(date, version)| {
+                (
+                    version,
+                    self.changes.get(date).map_or(&[][..], Vec::as_slice),
+                )
+            })
+            .collect()
+    }
+
+    /// The version's status, such as `default, deprecated (sunset 2027-06-01)`, or empty.
+    pub(crate) fn status(&self, version: &ApiVersion, now: i64) -> String {
+        let retired = self.is_retired(version, now);
+        let deprecated = self.deprecation(version).filter(|_| !retired).map(|d| {
+            d.sunset.map_or_else(
+                || "deprecated".to_owned(),
+                |sunset| format!("deprecated (sunset {})", time::date(sunset)),
+            )
+        });
+        [
+            self.is_unreleased(version).then(|| "unreleased".to_owned()),
+            (*version == self.latest).then(|| "latest".to_owned()),
+            (*version == self.default).then(|| "default".to_owned()),
+            retired.then(|| "retired".to_owned()),
+            deprecated,
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
     }
 
     /// The released version for a requested one. A request that also names a release must name
@@ -432,7 +468,7 @@ impl Registry {
         }
     }
 
-    fn is_retired(&self, version: &ApiVersion, now: i64) -> bool {
+    pub(crate) fn is_retired(&self, version: &ApiVersion, now: i64) -> bool {
         self.retired.contains(&version.date)
             || self
                 .deprecation(version)

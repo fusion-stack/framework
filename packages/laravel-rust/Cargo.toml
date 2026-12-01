@@ -23,6 +23,7 @@ database = ["laravel/database"]
 base64 = "0.22"
 hmac = "0.13"
 laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false }
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 # Version changes rename keys in place, and responses must keep the order the handler wrote.

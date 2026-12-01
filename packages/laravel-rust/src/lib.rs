@@ -33,6 +33,7 @@
 #![cfg_attr(not(feature = "database"), allow(dead_code))]
 
 pub mod auth;
+pub mod docs;
 pub mod errors;
 mod http_cache;
 pub mod idempotency;
@@ -85,6 +86,7 @@ pub struct Config {
     pub(crate) rate_limit: RateLimitConfig,
     pub(crate) track_usage: bool,
     pub(crate) openapi: openapi::Settings,
+    pub(crate) docs: docs::Docs,
     #[cfg(feature = "database")]
     pub(crate) webhooks: webhooks::Settings,
 }
@@ -146,6 +148,7 @@ impl Default for Config {
             client_resolver: None,
             track_usage: true,
             openapi: openapi::Settings::default(),
+            docs: docs::Docs::default(),
             #[cfg(feature = "database")]
             webhooks: webhooks::Settings::default(),
             rate_limit: RateLimitConfig {
@@ -316,6 +319,13 @@ impl Config {
     pub fn endpoint(mut self, route: &str, endpoint: openapi::Endpoint) -> Self {
         self.openapi.endpoints.retain(|(known, _)| known != route);
         self.openapi.endpoints.push((route.to_owned(), endpoint));
+        self
+    }
+
+    /// The API reference and changelog pages that [`docs::routes`] mounts (`api.docs`).
+    #[must_use]
+    pub fn docs(mut self, docs: docs::Docs) -> Self {
+        self.docs = docs;
         self
     }
 

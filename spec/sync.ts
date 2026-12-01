@@ -1,5 +1,5 @@
-// Copies spec/error-codes.json into each package that ships it, and generates the TypeScript union
-// of the codes. Packages are split to their own repos, so each keeps its own copy.
+// Copies spec/error-codes.json into each package that ships it, generates the TypeScript union
+// of the codes, and copies the PHP package's Scalar theme into the Rust crate. Packages are split to their own repos, so each keeps its own copy.
 //
 //   npm run spec:sync          write the copies
 //   npm run spec:sync:check    fail when a copy is out of date (CI runs this)
@@ -25,6 +25,8 @@ const targets: [string, string][] = [
   ['packages/laravel/resources/error-codes.json', source],
   ['packages/laravel-rust/resources/error-codes.json', source],
   ['packages/sdk-ts/src/error-codes.ts', union],
+  // The API reference's Scalar theme, shared by both backends.
+  ['packages/laravel-rust/resources/docs/scalar.css', readFileSync(join(root, 'packages/laravel/resources/docs/scalar.css'), 'utf8')],
 ]
 
 let stale = 0
@@ -37,7 +39,7 @@ for (const [path, contents] of targets) {
   }
   if (current === contents) continue
   if (check) {
-    console.error(`${path} is out of date with spec/error-codes.json. Run npm run spec:sync.`)
+    console.error(`${path} is out of date. Run npm run spec:sync.`)
     stale++
   } else {
     writeFileSync(join(root, path), contents)
