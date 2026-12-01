@@ -7,6 +7,9 @@ on:
 
 jobs:
   app:
+    # The template's own read-only repo has no api/ (scripts/setup creates it), so it skips this:
+    # the Fusion Stack monorepo tests the template.
+    if: github.repository != 'fusion-stack/starter-nuxt'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

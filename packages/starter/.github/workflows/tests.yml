@@ -7,6 +7,8 @@ on:
 
 jobs:
   api:
+    # The kit's own read-only repo skips this: the Fusion Stack monorepo tests the kit.
+    if: github.repository != 'fusion-stack/starter'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
