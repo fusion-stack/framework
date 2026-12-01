@@ -28,9 +28,9 @@
     "autoload-dev": {
         "psr-4": {
             "FusionStack\\Laravel\\Tests\\": "packages/laravel/tests/",
-            "Workbench\\App\\": "workbench/app/",
-            "Workbench\\Database\\Factories\\": "workbench/database/factories/",
-            "Workbench\\Database\\Seeders\\": "workbench/database/seeders/",
+            "Workbench\\App\\": "workbench/php/app/",
+            "Workbench\\Database\\Factories\\": "workbench/php/database/factories/",
+            "Workbench\\Database\\Seeders\\": "workbench/php/database/seeders/",
             "FusionStack\\Mcp\\Tests\\": "packages/mcp/tests/"
         }
     },

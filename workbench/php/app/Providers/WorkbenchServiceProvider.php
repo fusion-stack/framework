@@ -3,6 +3,7 @@
 namespace Workbench\App\Providers;
 
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Workbench\App\ErrorCode;
 use Workbench\App\Versioning\AddCustomerOrdersEndpoint;
@@ -17,6 +18,10 @@ final class WorkbenchServiceProvider extends ServiceProvider
     {
         // The orb portal proxies HTTPS, so trust its forwarded headers for correct page links.
         TrustProxies::at('*');
+
+        // Testbench only discovers routes in <root>/workbench/routes, and this playground lives in
+        // workbench/php, so load them here with the api group, as Testbench's discovery did.
+        Route::middleware('api')->group(dirname(__DIR__, 2).'/routes/api.php');
     }
 
     public function register(): void

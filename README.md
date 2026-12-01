@@ -79,7 +79,7 @@ Pushing the tag runs the release workflow: it checks the versions, runs CI, tags
 
 ### Trying the package by hand
 
-The `workbench/` directory is a Laravel 13 app, run by [Orchestra Testbench Workbench](https://packages.tools/workbench), with a small Customers and Orders API under `/v1` that uses the package.
+The `workbench/php/` directory is a Laravel 13 app, run by [Orchestra Testbench Workbench](https://packages.tools/workbench), with a small Customers and Orders API under `/v1` that uses the package.
 
 ```bash
 composer serve   # resets and seeds the SQLite database, then serves on http://127.0.0.1:8000

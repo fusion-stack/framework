@@ -11,7 +11,7 @@ providers:
   - Workbench\App\Providers\WorkbenchServiceProvider
 
 migrations:
-  - workbench/database/migrations
+  - workbench/php/database/migrations
 
 env:
   - APP_NAME="Fusion Stack Playground"
@@ -27,7 +27,7 @@ workbench:
   health: true
   discovers:
     web: false
-    api: true
+    api: false # WorkbenchServiceProvider loads workbench/php/routes/api.php
     commands: false
     components: false
     views: false

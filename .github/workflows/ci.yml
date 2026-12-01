@@ -92,6 +92,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Each package ships its own copy of spec/error-codes.json, since packages are split out.
+      - name: Packages' copies of the shared spec are up to date
+        run: npm run spec:sync:check
       # Build first: @fusion-stack/nuxt typechecks and tests against @fusion-stack/client's dist.
       - run: npm run build
       - run: npm run typecheck
@@ -107,6 +110,33 @@ jobs:
               exit 1
             fi
           done
+
+  conformance-php:
+    name: Conformance (PHP playground)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      - uses: ramsey/composer-install@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Serve the playground
+        run: |
+          composer build --no-interaction
+          PHP_CLI_SERVER_WORKERS=4 vendor/bin/testbench serve --port=8000 --no-reload > /tmp/playground.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:8000/up >/dev/null && exit 0; sleep 1; done
+          cat /tmp/playground.log; exit 1
+      # The HTTP cases in spec/conformance, which every server package must pass.
+      - run: npm test -w spec
+        env:
+          FUSION_STACK_CONFORMANCE_URL: http://localhost:8000
 
   tutorial:
     name: Tutorial
