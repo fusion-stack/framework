@@ -37,6 +37,7 @@ export default defineConfig({
             { text: 'Starter kit', link: '/guide/starter-kit' },
             { text: 'Client project setup', link: '/guide/client-setup' },
             { text: 'MCP server', link: '/guide/mcp' },
+            { text: 'Laravel for Rust', link: '/guide/laravel-rust' },
           ],
         },
       ],
