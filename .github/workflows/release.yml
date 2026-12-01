@@ -2,8 +2,9 @@ name: Release
 
 # Runs when a vX.Y.Z tag made by bin/release is pushed: checks the versions match the tag, runs
 # CI, then tags the split repos (Packagist picks the tags up) and publishes the npm packages with
-# provenance. Needs SPLIT_TOKEN (see split.yml) and NPM_TOKEN, an npm automation token that can
-# publish to the @fusion-stack scope.
+# provenance. Needs SPLIT_TOKEN (see split.yml). npm authenticates by trusted publishing: each
+# package trusts this workflow (release.yml) in its npm settings. A package's very first publish
+# needs an NPM_TOKEN secret instead, as npm can only trust a workflow for a package that exists.
 
 on:
   push:
@@ -37,18 +38,20 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # npm provenance
+      id-token: write # trusted publishing and provenance
     steps:
       - uses: actions/checkout@v7
+      # No dependency cache: npm advises against caches in release builds, as a poisoned cache
+      # would be published.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm run build --workspace @fusion-stack/client --workspace @fusion-stack/nuxt --workspace @fusion-stack/create
       # The client first: @fusion-stack/nuxt depends on this exact version. Pre-releases, such as
       # 0.2.0-beta.1, go to the next dist-tag so npm install keeps getting the latest stable one.
+      # npm tries trusted publishing first and falls back to NPM_TOKEN when it is set.
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -75,7 +75,7 @@ bin/release 0.2.0          # sets the versions, then commits and tags v0.2.0
 git push origin main v0.2.0
 ```
 
-Pushing the tag runs the release workflow: it checks the versions, runs CI, tags the read-only PHP repos (`fusion-stack/laravel`, `fusion-stack/mcp`, `fusion-stack/starter` and the `fusion-stack/starter-nuxt` template), which Packagist picks up, and publishes `@fusion-stack/client`, `@fusion-stack/nuxt` and `@fusion-stack/create` to npm with provenance. Every push to `main` also updates the read-only repos' `main` branches. The workflows need two repository secrets: `SPLIT_TOKEN`, which can push to the read-only repos, and `NPM_TOKEN`, which can publish to the `@fusion-stack` npm scope.
+Pushing the tag runs the release workflow: it checks the versions, runs CI, tags the read-only PHP repos (`fusion-stack/laravel`, `fusion-stack/mcp`, `fusion-stack/starter` and the `fusion-stack/starter-nuxt` template), which Packagist picks up, and publishes `@fusion-stack/client`, `@fusion-stack/nuxt` and `@fusion-stack/create` to npm with provenance. Every push to `main` also updates the read-only repos' `main` branches. The workflows need a `SPLIT_TOKEN` repository secret, which can push to the read-only repos. npm publishing uses trusted publishing: each npm package trusts `release.yml` in its settings, so no npm token is stored.
 
 ### Trying the package by hand
 
