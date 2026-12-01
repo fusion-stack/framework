@@ -11,9 +11,8 @@ export default defineConfig({
   themeConfig: {
     search: { provider: 'local' },
     nav: [
-      { text: 'Getting started', link: '/guide/getting-started' },
       { text: 'Tutorial', link: '/tutorial/' },
-      { text: 'Guides', link: '/guide/starter-kit' },
+      { text: 'Guides', link: '/guide/quickstart' },
       { text: 'Core concepts', link: '/concepts/versioning' },
       { text: 'Features', link: '/features/authentication' },
     ],
@@ -36,7 +35,7 @@ export default defineConfig({
       {
         text: 'Guides',
         items: [
-          { text: 'Getting started', link: '/guide/getting-started' },
+          { text: 'Quickstart', link: '/guide/quickstart' },
           { text: 'Starter kit', link: '/guide/starter-kit' },
           { text: 'Client project setup', link: '/guide/client-setup' },
           { text: 'MCP server', link: '/guide/mcp' },
