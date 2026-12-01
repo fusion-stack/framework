@@ -48,7 +48,7 @@ const paths = [
   <div class="fs-home">
     <section class="hero container">
       <div class="hero-copy">
-        <p class="pill">For Laravel (PHP 8.4+) and Laravel for Rust</p>
+        <p class="pill">For Laravel and Laravel for Rust</p>
         <h1>Ship APIs you <em>never</em> have to break.</h1>
         <p class="lead">
           Date-based versioning, JSON:API, idempotency and HTTP caching for Laravel and Laravel for Rust, with one API
