@@ -7,6 +7,7 @@
 //   bin/release --check 0.2.0    exit 1 unless every package is at 0.2.0 (the release workflow runs this)
 //
 // PHP packages have no version in composer.json: Packagist reads it from the tag on each split repo.
+// The Rust crate's version is in its Cargo.toml, and Cargo.lock records it.
 'use strict';
 const { execFileSync } = require('node:child_process');
 const { readFileSync, writeFileSync } = require('node:fs');
@@ -14,6 +15,9 @@ const { join } = require('node:path');
 
 const root = join(__dirname, '..');
 const npmPackages = ['packages/sdk-ts', 'packages/nuxt', 'packages/create'];
+const crates = ['packages/laravel-rust'];
+// The [package] version line, the first `version =` in each manifest.
+const crateVersion = /^version = "([^"]+)"$/m;
 
 const args = process.argv.slice(2);
 const check = args[0] === '--check';
@@ -33,7 +37,10 @@ function fail(message) {
 }
 
 if (check) {
-  const wrong = npmPackages.filter((path) => JSON.parse(read(`${path}/package.json`)).version !== version);
+  const wrong = [
+    ...npmPackages.filter((path) => JSON.parse(read(`${path}/package.json`)).version !== version),
+    ...crates.filter((path) => read(`${path}/Cargo.toml`).match(crateVersion)?.[1] !== version),
+  ];
   if (wrong.length > 0) {
     fail(`These packages are not at ${version}: ${wrong.join(', ')}. Run bin/release ${version} to prepare a release.`);
   }
@@ -91,7 +98,17 @@ for (const path of npmPackages) {
   write(`${path}/package.json`, `${JSON.stringify(pkg, null, 2)}\n`);
 }
 
+for (const path of crates) {
+  const manifest = read(`${path}/Cargo.toml`);
+  if (!crateVersion.test(manifest)) {
+    fail(`${path}/Cargo.toml has no version line. Update bin/release to match it.`);
+  }
+  write(`${path}/Cargo.toml`, manifest.replace(crateVersion, `version = "${version}"`));
+}
+
 execFileSync('npm', ['install', '--package-lock-only', '--no-audit', '--no-fund'], { cwd: root, stdio: 'inherit' });
+// Records the crates' new versions in Cargo.lock without updating any dependency.
+execFileSync('cargo', ['update', '--workspace', '--offline'], { cwd: root, stdio: 'inherit' });
 
 git('add', '-A');
 git('commit', '-q', '-m', `Release v${version}`);
