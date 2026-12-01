@@ -1,9 +1,9 @@
-# create-fusion-stack
+# @fusion-stack/create
 
 Creates a [Fusion Stack](https://fusion-stack.dev) app.
 
 ```sh
-npm create fusion-stack@latest
+npm create @fusion-stack@latest
 ```
 
 It asks three questions:
@@ -19,8 +19,8 @@ You need PHP 8.4+, Composer 2 and Node 22+.
 Give the answers as options, after `--` so npm passes them on:
 
 ```sh
-npm create fusion-stack@latest my-app -- --nuxt --mcp --no-webhooks
-npm create fusion-stack@latest my-api -- --yes   # the defaults: API only, no MCP, no webhooks
+npm create @fusion-stack@latest my-app -- --nuxt --mcp --no-webhooks
+npm create @fusion-stack@latest my-api -- --yes   # the defaults: API only, no MCP, no webhooks
 ```
 
 | Option | |

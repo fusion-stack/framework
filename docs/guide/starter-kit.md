@@ -12,7 +12,7 @@ You need PHP 8.4+, Composer 2 and Node 22+. The API-only variant only needs Node
 ## Create an app
 
 ```sh
-npm create fusion-stack@latest
+npm create @fusion-stack@latest
 ```
 
 It asks four questions:
@@ -29,8 +29,8 @@ The [MCP server](./mcp) lets AI clients such as Claude use the API, with the sam
 To answer without being asked, such as in a script, give the answers as options after `--`. `--yes` uses the defaults for anything not given:
 
 ```sh
-npm create fusion-stack@latest my-app -- --nuxt --mcp --no-webhooks
-npm create fusion-stack@latest my-api -- --yes
+npm create @fusion-stack@latest my-app -- --nuxt --mcp --no-webhooks
+npm create @fusion-stack@latest my-api -- --yes
 ```
 
 Then start it:

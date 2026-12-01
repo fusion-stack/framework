@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Splits a package's history out of the monorepo and pushes it to its read-only repo.
+#
+#   bin/split <prefix> <remote> [tag]
+#
+# Without a tag it pushes the split to the remote's main branch; with one, it pushes only the tag,
+# pointing at the split of the commit checked out. The split is deterministic, so each push to
+# main fast-forwards. Needs the full history (actions/checkout with fetch-depth: 0).
+set -euo pipefail
+
+prefix="$1"
+remote="$2"
+tag="${3:-}"
+
+sha="$(git subtree split --prefix="$prefix" -q)"
+echo "$prefix splits to $sha"
+
+if [[ -n "$tag" ]]; then
+  git push "$remote" "$sha:refs/tags/$tag"
+else
+  git push "$remote" "$sha:refs/heads/main"
+fi

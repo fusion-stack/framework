@@ -1,0 +1,51 @@
+name: Split
+
+# Pushes each package to its read-only repo: every push to main, and each release tag from
+# release.yml. Needs a SPLIT_TOKEN secret: a token that can push to the split repos. Without it,
+# the split still runs, so a broken split shows up, but nothing is pushed.
+
+on:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+
+concurrency:
+  group: split-${{ inputs.tag || github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  split:
+    name: ${{ matrix.repo }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { prefix: packages/laravel, repo: fusion-stack/laravel }
+          - { prefix: packages/mcp, repo: fusion-stack/mcp }
+          - { prefix: packages/starter, repo: fusion-stack/starter }
+          - { prefix: packages/starter-nuxt, repo: fusion-stack/starter-nuxt }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Split
+        env:
+          SPLIT_TOKEN: ${{ secrets.SPLIT_TOKEN }}
+          PREFIX: ${{ matrix.prefix }}
+          REPO: ${{ matrix.repo }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ -z "$SPLIT_TOKEN" ]]; then
+            echo "::warning::SPLIT_TOKEN is not set, so $REPO was not updated."
+            git subtree split --prefix="$PREFIX" -q
+            exit 0
+          fi
+          bin/split "$PREFIX" "https://x-access-token:${SPLIT_TOKEN}@github.com/${REPO}.git" "$TAG"

@@ -10,7 +10,7 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
 | `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
 | `packages/starter-nuxt` | The full stack template: the starter kit as `api/`, a Nuxt app and the generated client |
-| `packages/create-fusion-stack` | `create-fusion-stack`, which `npm create fusion-stack` runs to create either kind of app |
+| `packages/create` | `@fusion-stack/create`, which `npm create @fusion-stack` runs to create either kind of app |
 | `docs` | The fusion-stack.dev docs site (VitePress) |
 | `workbench` | Playground app for trying the package by hand |
 
@@ -26,6 +26,15 @@ npm install
 composer check   # Pint, PHPStan and Pest
 npm test
 ```
+
+## Releasing
+
+```bash
+bin/release 0.2.0          # sets the versions, then commits and tags v0.2.0
+git push origin main v0.2.0
+```
+
+Pushing the tag runs the release workflow: it checks the versions, runs CI, tags the read-only PHP repos (`fusion-stack/laravel`, `fusion-stack/mcp`, `fusion-stack/starter` and the `fusion-stack/starter-nuxt` template), which Packagist picks up, and publishes `@fusion-stack/client`, `@fusion-stack/nuxt` and `@fusion-stack/create` to npm with provenance. Every push to `main` also updates the read-only repos' `main` branches. The workflows need two repository secrets: `SPLIT_TOKEN`, which can push to the read-only repos, and `NPM_TOKEN`, which can publish to the `@fusion-stack` npm scope.
 
 ## Trying the package by hand
 

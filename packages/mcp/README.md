@@ -1,5 +1,7 @@
 # fusion-stack/mcp
 
+> This is a read-only split of [`fusion-stack/framework`](https://github.com/fusion-stack/framework). Open issues and pull requests there.
+
 Optional MCP server for APIs built with [Fusion Stack](https://fusion-stack.dev), on top of [`laravel/mcp`](https://github.com/laravel/mcp). It exposes the endpoints you choose as MCP tools.
 
 ```sh

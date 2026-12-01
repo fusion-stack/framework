@@ -1,13 +1,13 @@
 {
-  "name": "create-fusion-stack",
+  "name": "@fusion-stack/create",
   "version": "0.1.0",
-  "description": "Creates a Fusion Stack app: an API-first Laravel app, optionally with a Nuxt frontend. Run npm create fusion-stack.",
+  "description": "Creates a Fusion Stack app: an API-first Laravel app, optionally with a Nuxt frontend. Run npm create @fusion-stack.",
   "license": "MIT",
   "homepage": "https://fusion-stack.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/fusion-stack/framework.git",
-    "directory": "packages/create-fusion-stack"
+    "directory": "packages/create"
   },
   "type": "module",
   "bin": {

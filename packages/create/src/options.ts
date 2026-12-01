@@ -12,7 +12,7 @@ export interface Options {
   help: boolean;
 }
 
-export const usage = `Usage: npm create fusion-stack@latest [directory] -- [options]
+export const usage = `Usage: npm create @fusion-stack@latest [directory] -- [options]
 
   --api              Only the Laravel API
   --nuxt             The Laravel API in api/, a Nuxt app in web/ and the typed client

@@ -5,7 +5,7 @@
   "workspaces": [
     "packages/sdk-ts",
     "packages/nuxt",
-    "packages/create-fusion-stack",
+    "packages/create",
     "packages/starter-nuxt/packages/client",
     "packages/starter-nuxt/web",
     "docs"

@@ -1,0 +1,60 @@
+name: Release
+
+# Runs when a vX.Y.Z tag made by bin/release is pushed: checks the versions match the tag, runs
+# CI, then tags the split repos (Packagist picks the tags up) and publishes the npm packages with
+# provenance. Needs SPLIT_TOKEN (see split.yml) and NPM_TOKEN, an npm automation token that can
+# publish to the @fusion-stack scope.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  versions:
+    name: Versions match the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: bin/release --check "${GITHUB_REF_NAME#v}"
+
+  ci:
+    needs: versions
+    uses: ./.github/workflows/ci.yml
+
+  split:
+    needs: ci
+    uses: ./.github/workflows/split.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
+
+  npm:
+    name: Publish to npm
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run build --workspace @fusion-stack/client --workspace @fusion-stack/nuxt --workspace @fusion-stack/create
+      # The client first: @fusion-stack/nuxt depends on this exact version. Pre-releases, such as
+      # 0.2.0-beta.1, go to the next dist-tag so npm install keeps getting the latest stable one.
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          tag=latest
+          [[ "$GITHUB_REF_NAME" == *-* ]] && tag=next
+          for workspace in @fusion-stack/client @fusion-stack/nuxt @fusion-stack/create; do
+            npm publish --workspace "$workspace" --provenance --access public --tag "$tag"
+          done

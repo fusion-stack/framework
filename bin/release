@@ -1,0 +1,100 @@
+#!/usr/bin/env node
+// Prepares a release: sets every package to the version, moves the constraints the starters and
+// docs use to its minor, updates package-lock.json, then commits and tags vVERSION. It does not
+// push: `git push origin main vVERSION` starts .github/workflows/release.yml.
+//
+//   bin/release 0.2.0            prepare 0.2.0
+//   bin/release --check 0.2.0    exit 1 unless every package is at 0.2.0 (the release workflow runs this)
+//
+// PHP packages have no version in composer.json: Packagist reads it from the tag on each split repo.
+'use strict';
+const { execFileSync } = require('node:child_process');
+const { readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const root = join(__dirname, '..');
+const npmPackages = ['packages/sdk-ts', 'packages/nuxt', 'packages/create'];
+
+const args = process.argv.slice(2);
+const check = args[0] === '--check';
+const version = check ? args[1] : args[0];
+
+if (version === undefined || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
+  fail('Usage: bin/release <version>, such as bin/release 0.2.0 or bin/release 0.2.0-beta.1');
+}
+
+const read = (path) => readFileSync(join(root, path), 'utf8');
+const write = (path, content) => writeFileSync(join(root, path), content);
+const git = (...gitArgs) => execFileSync('git', gitArgs, { cwd: root, encoding: 'utf8' }).trim();
+
+function fail(message) {
+  console.error(message);
+  process.exit(1);
+}
+
+if (check) {
+  const wrong = npmPackages.filter((path) => JSON.parse(read(`${path}/package.json`)).version !== version);
+  if (wrong.length > 0) {
+    fail(`These packages are not at ${version}: ${wrong.join(', ')}. Run bin/release ${version} to prepare a release.`);
+  }
+  console.log(`Every package is at ${version}.`);
+  process.exit(0);
+}
+
+if (git('status', '--porcelain') !== '') {
+  fail('Commit or stash your changes first.');
+}
+if (git('rev-parse', '--abbrev-ref', 'HEAD') !== 'main') {
+  fail('Releases are made from main.');
+}
+if (git('tag', '--list', `v${version}`) !== '') {
+  fail(`v${version} already exists.`);
+}
+
+const current = JSON.parse(read('packages/sdk-ts/package.json')).version;
+const minor = (v) => v.split('.').slice(0, 2).join('.');
+const [from, to] = [minor(current), minor(version)];
+
+// Exact strings to move to the new minor, in the files that hold them. Patch releases change none.
+const constraints = {
+  'packages/starter/composer.json': [[`"fusion-stack/laravel": "^${from}"`, `"fusion-stack/laravel": "^${to}"`]],
+  'packages/starter/app/Console/Commands/StarterInstallCommand.php': [[`fusion-stack/mcp:^${from}'`, `fusion-stack/mcp:^${to}'`]],
+  'packages/starter/.github/workflows/tests.yml': [[`@fusion-stack/client@^${from} `, `@fusion-stack/client@^${to} `]],
+  'packages/starter-nuxt/web/package.json': [
+    [`"@fusion-stack/client": "^${from}.0"`, `"@fusion-stack/client": "^${to}.0"`],
+    [`"@fusion-stack/nuxt": "^${from}.0"`, `"@fusion-stack/nuxt": "^${to}.0"`],
+  ],
+  'packages/starter-nuxt/packages/client/package.json': [[`"@fusion-stack/client": "^${from}.0"`, `"@fusion-stack/client": "^${to}.0"`]],
+  'docs/guide/client-setup.md': [[`"@fusion-stack/client": "^${from}.0"`, `"@fusion-stack/client": "^${to}.0"`]],
+  // The version bin/starter-install gives the local packages, which the kit's constraint must accept.
+  'bin/starter-install': [[`=> "${from}.999"`, `=> "${to}.999"`]],
+};
+
+for (const [path, pairs] of Object.entries(constraints)) {
+  let content = read(path);
+  for (const [old, replacement] of pairs) {
+    if (!content.includes(old)) {
+      fail(`${path} no longer contains ${old}. Update bin/release to match it.`);
+    }
+    content = content.split(old).join(replacement);
+  }
+  write(path, content);
+}
+
+for (const path of npmPackages) {
+  const pkg = JSON.parse(read(`${path}/package.json`));
+  pkg.version = version;
+  // @fusion-stack/nuxt is released with the client it was tested against.
+  if (pkg.dependencies?.['@fusion-stack/client'] !== undefined) {
+    pkg.dependencies['@fusion-stack/client'] = version;
+  }
+  write(`${path}/package.json`, `${JSON.stringify(pkg, null, 2)}\n`);
+}
+
+execFileSync('npm', ['install', '--package-lock-only', '--no-audit', '--no-fund'], { cwd: root, stdio: 'inherit' });
+
+git('add', '-A');
+git('commit', '-q', '-m', `Release v${version}`);
+git('tag', '-a', `v${version}`, '-m', `v${version}`);
+
+console.log(`Prepared v${version}. Check the commit, then start the release with:\n\n  git push origin main v${version}`);

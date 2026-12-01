@@ -14,7 +14,7 @@ scripts/          setup, dev and api
 You need PHP 8.4+, Composer 2 and Node 22+.
 
 ```sh
-npm create fusion-stack@latest my-app -- --nuxt
+npm create @fusion-stack@latest my-app -- --nuxt
 cd my-app
 npm run dev     # the API on http://localhost:8000, the web app on http://localhost:3000
 ```
