@@ -11,7 +11,7 @@
 //   become its context and + lines.
 // - blocks inside ::: details (troubleshooting) are skipped, as is the block after
 //   <!-- test: skip -->. <!-- test: background <url> --> runs the next block in the background,
-//   like a second terminal, and waits for <url> to respond. <!-- test: shape --> before a JSON
+//   like a second terminal, and waits for <url> to respond. The same block again restarts it. <!-- test: shape --> before a JSON
 //   output compares only its structure and types, for made-up data such as seeded names.
 // - fs_live_… in a command is the last API key a command printed.
 //
@@ -191,9 +191,19 @@ async function runPage(file) {
 
     if (language === 'sh') {
       if (directive?.startsWith('background ')) {
-        console.log(`$ ${body}   (in the background)`);
+        const urls = directive.slice('background '.length).split(/\s+/);
+        // The same command again restarts it, as a reader would with Ctrl+C.
+        const running = background.find((child) => child.command === body && child.exitCode === null && child.signalCode === null);
+        if (running) {
+          console.log(`$ ${body}   (restarting it)`);
+          process.kill(-running.pid, 'SIGTERM');
+          await new Promise((resolve) => running.once('exit', resolve));
+          for (const url of urls) await waitFor(url, false);
+        } else {
+          console.log(`$ ${body}   (in the background)`);
+        }
         startInBackground(body, terminal.cwd, terminal.env, join(work, `background-${background.length}.log`));
-        await waitFor(directive.slice('background '.length));
+        for (const url of urls) await waitFor(url);
         previous = undefined;
       } else {
         previous = { command: body, output: run(body, where), where };
@@ -377,17 +387,21 @@ function escape(text) {
 
 function startInBackground(command, cwd, env, log) {
   const child = spawn('bash', ['-c', `${command} >> ${JSON.stringify(log)} 2>&1`], { cwd, env, detached: true, stdio: 'ignore' });
+  child.command = command;
   background.push(child);
 }
 
-async function waitFor(url) {
+/**
+ * Waits until url responds, or with up false until nothing listens there. A 5xx is not a response:
+ * Nuxt's dev server answers 503 while it starts.
+ */
+async function waitFor(url, up = true) {
   for (let attempt = 0; attempt < 240; attempt++) {
-    try {
-      await fetch(url);
+    const responds = await fetch(url).then((response) => !up || response.status < 500, () => false);
+    if (responds === up) {
       return;
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 500));
     }
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  throw new Error(`${url} did not respond within 2 minutes.`);
+  throw new Error(`${url} did not ${up ? 'respond' : 'stop'} within 2 minutes.`);
 }

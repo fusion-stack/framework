@@ -30,7 +30,7 @@ The project is one folder with three parts:
 cd shop
 ```
 
-<!-- test: background http://localhost:3000 -->
+<!-- test: background http://localhost:3000 http://localhost:8000 -->
 ```sh
 npm run dev
 ```

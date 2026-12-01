@@ -29,6 +29,7 @@ export default defineConfig({
           { text: '5. Authentication and scopes', link: '/tutorial/5-authentication-and-scopes' },
           { text: '6. A custom action', link: '/tutorial/6-a-custom-action' },
           { text: '7. Generate the SDK and build a Nuxt page', link: '/tutorial/7-sdk-and-nuxt' },
+          { text: '8. Your first breaking change', link: '/tutorial/8-your-first-breaking-change' },
         ],
       },
       {

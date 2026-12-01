@@ -86,4 +86,4 @@ Check that `npm run dev` is still running, and that you are signed in: the sign-
 Usually the client is older than the page: run `npm run api`, then the typecheck again. Otherwise the message names the line, and the type the API expects there.
 :::
 
-Next: your first breaking change, which is being written.
+Next: [your first breaking change](./8-your-first-breaking-change).
