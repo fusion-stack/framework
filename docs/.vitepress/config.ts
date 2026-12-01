@@ -2,13 +2,22 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Fusion Stack',
-  description: 'API-first Laravel: date-based versioning, JSON:API, HTTP caching, idempotency and a typed TypeScript SDK.',
+  description: 'Ship APIs you never have to break: date-based versioning, JSON:API, idempotency, HTTP caching and a typed TypeScript client for Laravel.',
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['meta', { name: 'theme-color', content: '#f4511e' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'Fusion Stack' }],
+    ['meta', { property: 'og:image', content: 'https://fusion-stack.dev/og.png' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+  ],
   cleanUrls: true,
   vite: {
     // Amp orb portals serve the dev server from their own hostname.
     server: process.env.PUBLIC_URL ? { allowedHosts: [new URL(process.env.PUBLIC_URL).hostname] } : {},
   },
   themeConfig: {
+    logo: { light: '/logo-light.svg', dark: '/logo-dark.svg', alt: '' },
     search: { provider: 'local' },
     // The top nav picks a section; the sidebar lists only that section's pages.
     nav: [
@@ -52,6 +61,10 @@ export default defineConfig({
       ],
     },
     socialLinks: [{ icon: 'github', link: 'https://github.com/fusion-stack/framework' }],
+    footer: {
+      message: 'Released under the MIT License.',
+      copyright: 'Copyright © Neon Digital Limited',
+    },
   },
 })
 

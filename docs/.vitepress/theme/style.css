@@ -1,0 +1,124 @@
+/*
+ * Fusion Stack's brand: warm orange for action, violet for structure, on white or a deep plum.
+ * Light-mode oranges are darker than the logo's so text and buttons pass WCAG AA.
+ */
+
+:root {
+  --fs-orange: #f4511e;
+  --fs-violet: #7c3aed;
+  --fs-ink: #1c1326;
+
+  --vp-font-family-base: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --vp-font-family-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  --vp-c-text-1: #1c1326;
+  --vp-c-text-2: #5f5468;
+  --vp-c-text-3: #8d7f99;
+  --vp-c-bg-alt: #fbf6f2;
+  --vp-c-bg-soft: #f6efe9;
+  --vp-c-divider: #efe4db;
+  --vp-c-gutter: #efe4db;
+  --vp-c-default-soft: rgba(28, 19, 38, 0.06);
+
+  --vp-c-brand-1: #c2410c;
+  --vp-c-brand-2: #c93a0b;
+  --vp-c-brand-3: #d63d0b;
+  --vp-c-brand-soft: rgba(244, 81, 30, 0.12);
+
+  --vp-c-tip-1: #6d28d9;
+  --vp-c-tip-2: #7c3aed;
+  --vp-c-tip-3: #7c3aed;
+  --vp-c-tip-soft: rgba(124, 58, 237, 0.1);
+  --vp-c-note-1: #6d28d9;
+  --vp-c-note-soft: rgba(124, 58, 237, 0.08);
+
+  --vp-code-color: #6d28d9;
+  --vp-code-bg: rgba(124, 58, 237, 0.08);
+
+  --vp-button-brand-bg: var(--vp-c-brand-3);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-active-bg: var(--vp-c-brand-1);
+
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+  --vp-nav-logo-height: 26px;
+}
+
+.dark {
+  --vp-c-bg: #140e1c;
+  --vp-c-bg-alt: #100b17;
+  --vp-c-bg-elv: #1d1528;
+  --vp-c-bg-soft: #1d1528;
+  --vp-c-text-1: #f6eefb;
+  --vp-c-text-2: #a99bb5;
+  --vp-c-text-3: #7d6f8a;
+  --vp-c-divider: #2a2035;
+  --vp-c-gutter: #0b0710;
+  --vp-c-default-soft: rgba(246, 238, 251, 0.07);
+
+  --vp-c-brand-1: #ff8a5c;
+  --vp-c-brand-2: #ff7a47;
+  --vp-c-brand-3: #ff6a33;
+  --vp-c-brand-soft: rgba(255, 106, 51, 0.16);
+
+  --vp-c-tip-1: #c4b5fd;
+  --vp-c-tip-2: #a78bfa;
+  --vp-c-tip-3: #8b5cf6;
+  --vp-c-tip-soft: rgba(167, 139, 250, 0.14);
+  --vp-c-note-1: #c4b5fd;
+  --vp-c-note-soft: rgba(167, 139, 250, 0.1);
+
+  --vp-code-color: #c4b5fd;
+  --vp-code-bg: rgba(167, 139, 250, 0.12);
+  --vp-code-block-bg: #1b1325;
+
+  --vp-button-brand-text: #1c1326;
+  --vp-button-brand-hover-text: #1c1326;
+  --vp-button-brand-active-text: #1c1326;
+}
+
+/* The wordmark beside the logo. */
+.VPNavBarTitle .title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Headings in the brand's tight, heavy style. */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: -0.02em;
+}
+.vp-doc h1 {
+  font-weight: 800;
+}
+
+.VPButton {
+  border-radius: 10px !important;
+}
+
+/* Code blocks and code-group tabs get the brand's rounder corners. */
+.vp-doc div[class*='language-'],
+.vp-doc .vp-code-group .tabs {
+  border-radius: 10px;
+}
+.vp-doc .vp-code-group .tabs {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.vp-doc .vp-code-group div[class*='language-'] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.vp-doc a {
+  text-underline-offset: 3px;
+}
+
+.VPSidebarItem.is-active > .item .text {
+  font-weight: 600;
+}
+
+/* The homepage ends with its own spacing. */
+.VPHome {
+  margin-bottom: 48px !important;
+}
