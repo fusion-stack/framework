@@ -208,4 +208,4 @@ Tests: … passed (… assertions)
 Run `composer format` to fix the style, then `composer check` again.
 :::
 
-Next: filtering, sorting and includes, which is being written.
+Next: [filtering, sorting and includes](./4-filtering-sorting-and-includes).

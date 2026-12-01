@@ -9,14 +9,14 @@ You will build **shop**: a Laravel API where teams place orders, and a Nuxt app 
 1. [Install the prerequisites](./1-prerequisites): PHP, Composer and Node.
 2. [Create the project](./2-create-the-project): the API and the Nuxt app, running.
 3. [Your first resource](./3-your-first-resource): orders you can create, list and fetch.
-4. Filtering, sorting and includes.
+4. [Filtering, sorting and includes](./4-filtering-sorting-and-includes): only the queries you allow.
 5. Authentication and scopes.
 6. A custom action: emailing an invoice.
 7. Generate the SDK and build a Nuxt page.
 8. Your first breaking change, with versioning.
 9. Deploy.
 
-Steps 4 to 9 are being written.
+Steps 5 to 9 are being written.
 
 ::: tip Tested on every change
 The commands and code on these pages are run, in order, on a fresh machine whenever Fusion Stack changes, and the output must match what each page shows. If a step does not work for you, it is a bug: please [open an issue](https://github.com/fusion-stack/framework/issues).

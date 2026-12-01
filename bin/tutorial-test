@@ -7,6 +7,8 @@
 //   must match: "…" stands for anything, and ISO times and request IDs match any other.
 // - <<< @/tutorial/code/<file> [<path>] writes that file to <path> in the project. A "…" in
 //   <path> matches the file the reader generated, such as a migration's timestamp.
+// - a ```diff [<path>] block edits <path>: its context and - lines, which must appear once,
+//   become its context and + lines.
 // - blocks inside ::: details (troubleshooting) are skipped, as is the block after
 //   <!-- test: skip -->. <!-- test: background <url> --> runs the next block in the background,
 //   like a second terminal, and waits for <url> to respond. <!-- test: shape --> before a JSON
@@ -175,8 +177,16 @@ async function runPage(file) {
       continue;
     }
 
-    if (/\[.+\]/.test(info)) {
-      throw new Error(`${where}: put files in docs/tutorial/code and include them with <<<, so this test writes them.`);
+    const title = info.match(/\[(.+)\]/)?.[1];
+
+    if (language === 'diff' && title) {
+      editProjectFile(title, body, where);
+      previous = undefined;
+      continue;
+    }
+
+    if (title) {
+      throw new Error(`${where}: put files in docs/tutorial/code and include them with <<<, or show a change as a diff, so this test writes them.`);
     }
 
     if (language === 'sh') {
@@ -235,20 +245,45 @@ function run(block, where) {
 }
 
 function writeProjectFile(source, path, where) {
-  let target = join(work, 'shop', path);
-
-  if (path.includes('…')) {
-    const pattern = new RegExp(`^${basename(path).split('…').map(escape).join('.*')}$`);
-    const match = readdirSync(dirname(target)).find((name) => pattern.test(name));
-    if (!match) {
-      throw new Error(`${where}: no file matches ${path}. A command before this should create it.`);
-    }
-    target = join(dirname(target), match);
-  }
-
+  const target = resolveProjectPath(path, where);
   console.log(`> ${path}`);
   mkdirSync(dirname(target), { recursive: true });
   cpSync(source, target);
+  lastWrite = Date.now();
+}
+
+/** The file in the project a title names. A "…" in it matches the file the reader generated. */
+function resolveProjectPath(path, where) {
+  const target = join(work, 'shop', path);
+
+  if (!path.includes('…')) {
+    return target;
+  }
+
+  const pattern = new RegExp(`^${basename(path).split('…').map(escape).join('.*')}$`);
+  const match = readdirSync(dirname(target)).find((name) => pattern.test(name));
+  if (!match) {
+    throw new Error(`${where}: no file matches ${path}. A command before this should create it.`);
+  }
+
+  return join(dirname(target), match);
+}
+
+/** Applies a ```diff block to the file it is titled with: its context and - lines, once, become its context and + lines. */
+function editProjectFile(path, diff, where) {
+  const target = resolveProjectPath(path, where);
+  const lines = diff.split('\n');
+  const side = (keep) => lines.filter((line) => line === '' || line[0] === ' ' || line[0] === keep).map((line) => line.slice(1)).join('\n');
+  const [before, after] = [side('-'), side('+')];
+  const content = readFileSync(target, 'utf8');
+  const found = content.split(before).length - 1;
+
+  if (found !== 1) {
+    throw new Error(`${where}: the lines this diff changes appear ${found} times in ${path}, not once:\n${before}`);
+  }
+
+  console.log(`~ ${path}`);
+  writeFileSync(target, content.replace(before, () => after));
   lastWrite = Date.now();
 }
 

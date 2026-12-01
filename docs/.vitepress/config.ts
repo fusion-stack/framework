@@ -25,6 +25,7 @@ export default defineConfig({
           { text: '1. Install the prerequisites', link: '/tutorial/1-prerequisites' },
           { text: '2. Create the project', link: '/tutorial/2-create-the-project' },
           { text: '3. Your first resource', link: '/tutorial/3-your-first-resource' },
+          { text: '4. Filtering, sorting and includes', link: '/tutorial/4-filtering-sorting-and-includes' },
         ],
       },
       {
