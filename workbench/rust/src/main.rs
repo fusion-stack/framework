@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::versioning::{Deprecated, Versions};
-use fusion_stack::{Config, FusionStack};
+use fusion_stack::{CacheControl, Config, FusionStack};
 use laravel::prelude::*;
 
 fn resources() -> [Resource; 2] {
@@ -105,14 +105,18 @@ fn main() -> ExitCode {
             });
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {
-                    route.get("/customers", api::customers_index);
+                    route
+                        .get("/customers", api::customers_index)
+                        .middleware(CacheControl::new("private, max-age=10"));
                     route.post("/customers", api::customers_store);
                     route.get("/customers/{customer}", api::customers_show);
                     route.get("/customers/{customer}/orders", api::customer_orders);
                     route.get("/order-statuses", api::order_statuses);
                     route.get("/orders", api::orders_index);
                     route.post("/orders", api::orders_store);
-                    route.get("/orders/{order}", api::orders_show);
+                    route
+                        .get("/orders/{order}", api::orders_show)
+                        .middleware(CacheControl::new("private, max-age=30"));
                     route.post("/orders/{order}/cancel", api::orders_cancel);
                     route.post(
                         "/orders/{order}/resend-confirmation",

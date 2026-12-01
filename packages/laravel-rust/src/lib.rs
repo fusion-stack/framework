@@ -30,6 +30,7 @@
 //! ```
 
 pub mod errors;
+mod http_cache;
 #[cfg(feature = "database")]
 pub mod query;
 mod query_string;
@@ -47,6 +48,8 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{Middleware, Next, Request, Response};
 use serde_json::Value;
 
+pub use crate::http_cache::CacheControl;
+
 use crate::errors::ApiError;
 use crate::resources::Resource;
 use crate::versioning::{ApiVersion, Registry, VersionChange, Versions};
@@ -61,6 +64,15 @@ pub struct Config {
     pub(crate) page_size: u64,
     pub(crate) max_page_size: u64,
     pub(crate) max_include_depth: usize,
+    pub(crate) http_cache: HttpCacheConfig,
+}
+
+/// `api.http_cache` in the PHP package.
+#[derive(Clone)]
+pub(crate) struct HttpCacheConfig {
+    pub(crate) etags: bool,
+    pub(crate) cache_control: Option<String>,
+    vary: Vec<String>,
 }
 
 impl Default for Config {
@@ -73,6 +85,13 @@ impl Default for Config {
             page_size: 25,
             max_page_size: 100,
             max_include_depth: 3,
+            http_cache: HttpCacheConfig {
+                etags: true,
+                cache_control: Some("private, no-cache".to_owned()),
+                vary: ["Api-Version", "Authorization", "Accept"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            },
         }
     }
 }
@@ -129,6 +148,42 @@ impl Config {
         self
     }
 
+    /// Whether successful GET responses carry a weak `ETag` and answer `If-None-Match` with a 304
+    /// (`api.http_cache.etags`, on).
+    #[must_use]
+    pub const fn etags(mut self, enabled: bool) -> Self {
+        self.http_cache.etags = enabled;
+        self
+    }
+
+    /// The `Cache-Control` of successful GET responses whose route sets none with
+    /// [`CacheControl`] (`api.http_cache.cache_control`, `private, no-cache`). `None` leaves the
+    /// handler's own, or the default `no-cache, private`.
+    #[must_use]
+    pub fn cache_control(mut self, directives: Option<&str>) -> Self {
+        self.http_cache.cache_control = directives.map(str::to_owned);
+        self
+    }
+
+    /// The request headers GET and HEAD responses vary on (`api.http_cache.vary`,
+    /// `Api-Version, Authorization, Accept`). `Api-Version` is left out while versioning is off.
+    #[must_use]
+    pub fn vary<I: IntoIterator<Item = S>, S: Into<String>>(mut self, headers: I) -> Self {
+        self.http_cache.vary = headers.into_iter().map(Into::into).collect();
+        self
+    }
+
+    pub(crate) fn vary_headers(&self) -> Vec<String> {
+        self.http_cache
+            .vary
+            .iter()
+            .filter(|name| {
+                self.versions.is_some() || !name.eq_ignore_ascii_case(versioning::HEADER)
+            })
+            .cloned()
+            .collect()
+    }
+
     pub(crate) fn resource_named(&self, kind: &str) -> Option<&Resource> {
         self.resources.iter().find(|resource| resource.kind == kind)
     }
@@ -174,6 +229,7 @@ impl ServiceProvider for FusionStack {
             errors::render(&state, response, error, request)
         });
         app.middleware().append(errors::AllowHeader);
+        app.middleware().append(http_cache::DefaultCacheControl);
         // The api_keys, api_version_usage and webhook tables, as the PHP package's migrations make them.
         #[cfg(feature = "database")]
         app.migrations()
@@ -212,7 +268,18 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
     request.extensions_mut().insert(context);
 
     let mut response = match &state.registry {
-        None => next.run(request).await,
+        None => {
+            let (method, if_none_match) = cache_inputs(&request);
+            let response = next.run(request).await;
+            http_cache::apply(
+                &state.config,
+                &method,
+                if_none_match.as_deref(),
+                "",
+                response,
+            )
+            .await
+        }
         Some(registry) => versioned(&state, registry, request, next).await?,
     };
 
@@ -220,6 +287,13 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
         response = set(response, request_id::HEADER, id.as_str());
     }
     Ok(response)
+}
+
+fn cache_inputs(request: &Request) -> (laravel::axum::http::Method, Option<String>) {
+    (
+        request.method().clone(),
+        request.header("if-none-match").map(str::to_owned),
+    )
 }
 
 /// The route as version changes name it: its method and URI pattern, such as `GET /v1/orders/{order}`.
@@ -267,6 +341,15 @@ async fn versioned(
                 });
             }
 
+            let (method, if_none_match) = cache_inputs(&request);
+            let variant = format!(
+                "{version}\n{}",
+                changes
+                    .iter()
+                    .map(|change| change.description())
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
             let response = match legacy {
                 Some((handler, _)) => match handler(request).await {
                     Ok(response) => response,
@@ -275,6 +358,14 @@ async fn versioned(
                 },
                 None => next.run(request).await,
             };
+            let response = http_cache::apply(
+                &state.config,
+                &method,
+                if_none_match.as_deref(),
+                &variant,
+                response,
+            )
+            .await;
             transform_response(response, &changes, &route).await
         }
     };

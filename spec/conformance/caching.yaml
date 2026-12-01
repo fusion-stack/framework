@@ -1,0 +1,86 @@
+# HTTP caching: GET and HEAD responses carry Vary, and successful ones Cache-Control and a weak
+# ETag. An If-None-Match that matches gets a 304 without a body. Every response without its own
+# Cache-Control, errors included, gets `no-cache, private`. In the playground, GET /v1/customers
+# sets `private, max-age=10` and GET /v1/orders/{order} `private, max-age=30`; Cache-Control
+# directives are written in alphabetical order.
+
+- name: a successful GET has a weak ETag, the default Cache-Control and Vary
+  request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers:
+      ETag: '/^W\/"[0-9a-f]{32}"$/'
+      Cache-Control: no-cache, private
+      Vary: Api-Version, Authorization, Accept
+
+- name: a route's own Cache-Control replaces the default
+  request: { method: GET, path: /v1/customers, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { Cache-Control: "max-age=10, private" }
+
+- name: a route's Cache-Control applies to records too
+  request: { method: GET, path: /v1/orders/1, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { Cache-Control: "max-age=30, private" }
+
+- name: an error has no ETag and is not cached
+  request: { method: GET, path: /v1/orders/999999, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 404
+    headers: { ETag: $absent, Cache-Control: 'no-cache, private', Vary: 'Api-Version, Authorization, Accept' }
+
+- name: an unknown route is not cached either
+  request: { method: GET, path: /v1/nope }
+  response:
+    status: 404
+    headers: { Cache-Control: 'no-cache, private' }
+
+- name: a write has no Vary or ETag
+  request: { method: POST, path: /v1/orders/2/resend-confirmation, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 202
+    headers: { Cache-Control: 'no-cache, private', Vary: $absent, ETag: $absent }
+
+# PHP hashes the body it sends, and a HEAD response has none, so HEAD gets Vary and Cache-Control
+# but no ETag.
+- name: HEAD has Vary and Cache-Control but no ETag
+  request: { method: HEAD, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 200
+    headers: { ETag: $absent, Cache-Control: 'no-cache, private', Vary: 'Api-Version, Authorization, Accept' }
+
+- name: a matching If-None-Match is a 304 without a body
+  steps:
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+      capture: { etag: 'header:ETag' }
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, If-None-Match: '{{etag}}' } }
+      response:
+        status: 304
+        headers: { ETag: '{{etag}}', Api-Version: 2026-11-30.atlas, X-Request-Id: '/^req_/', Content-Type: $absent }
+
+- name: a list of tags matches when one of them does
+  steps:
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+      capture: { etag: 'header:ETag' }
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, If-None-Match: 'W/"0", {{etag}}' } }
+      response: { status: 304 }
+
+- name: If-None-Match * matches any successful response
+  request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, If-None-Match: '*' } }
+  response: { status: 304 }
+
+- name: a stale tag gets the full response
+  request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, If-None-Match: 'W/"00000000000000000000000000000000"' } }
+  response: { status: 200, json: { data: { $length: 4, $each: { status: '/./' } } } }
+
+- name: each version has its own ETag
+  steps:
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas } }
+      response: { status: 200 }
+      capture: { etag: 'header:ETag' }
+    - request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-06-01, If-None-Match: '{{etag}}' } }
+      response: { status: 200, headers: { ETag: '/^W\/"[0-9a-f]{32}"$/' } }
