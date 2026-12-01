@@ -148,7 +148,7 @@ curl -g "localhost:8000/v1/teams?page[size]=2" -H "Authorization: Bearer $KEY"
   "links": {
     "first": "http://localhost:8000/v1/teams?page%5Bsize%5D=2",
     "prev": null,
-    "next": "http://localhost:8000/v1/teams?page%5Bsize%5D=2&page%5Bcursor%5D=eyJp…"
+    "next": "http://localhost:8000/v1/teams?page%5Bsize%5D=2&page%5Bafter%5D=eyJ0…"
   },
   "meta": { "page": { "size": 2 } }
 }

@@ -336,7 +336,8 @@ function expectOutput({ command, output, where }, language, expected, shapeOnly)
 
 /** Returns where expected and actual differ, or nothing when they match. */
 function compare(expected, actual, path, shapeOnly) {
-  if (shapeOnly && expected !== null && typeof expected !== 'object' && typeof expected === typeof actual) {
+  // A string with "…" in it is still matched, so links and other partly known values are checked.
+  if (shapeOnly && expected !== null && typeof expected !== 'object' && typeof expected === typeof actual && !(typeof expected === 'string' && expected.includes('…'))) {
     return undefined;
   }
 
