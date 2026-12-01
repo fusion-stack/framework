@@ -1,6 +1,6 @@
 {
   "name": "@fusion-stack/nuxt",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Nuxt module for Fusion Stack APIs: runtime config, auth tokens, useApi() and SSR-safe useApiData().",
   "license": "MIT",
   "homepage": "https://fusion-stack.dev",
@@ -28,7 +28,7 @@
     "generate:api": "fusion-stack-client generate ${FUSION_STACK_API_URL:-http://localhost:8000}/openapi.json --out playground/api"
   },
   "dependencies": {
-    "@fusion-stack/client": "0.1.0",
+    "@fusion-stack/client": "0.1.1",
     "@nuxt/kit": "^4.7.1",
     "defu": "^6.1.7"
   },
