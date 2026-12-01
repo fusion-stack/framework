@@ -87,7 +87,12 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": []
+            "dont-discover": [],
+            "installer": {
+                "post-create-project": [
+                    "@php artisan starter:install --ansi"
+                ]
+            }
         }
     },
     "config": {

@@ -1,0 +1,36 @@
+{
+  "name": "create-fusion-stack",
+  "version": "0.1.0",
+  "description": "Creates a Fusion Stack app: an API-first Laravel app, optionally with a Nuxt frontend. Run npm create fusion-stack.",
+  "license": "MIT",
+  "homepage": "https://fusion-stack.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fusion-stack/framework.git",
+    "directory": "packages/create-fusion-stack"
+  },
+  "type": "module",
+  "bin": {
+    "create-fusion-stack": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "giget": "^3.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

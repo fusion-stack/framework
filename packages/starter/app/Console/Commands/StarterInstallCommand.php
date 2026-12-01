@@ -14,13 +14,18 @@ use function Laravel\Prompts\confirm;
 /**
  * The starter kit's installer: asks which optional parts to include and wires them into the Teams
  * example. It runs once when the project is created, then deletes itself and its stubs.
+ *
+ * composer create-project runs it as a post-create-project-cmd script. laravel new captures that
+ * script's output, so it sets LARAVEL_INSTALLER_DEFER_HOOKS and runs the kit's
+ * extra.laravel.installer.post-create-project hook afterwards in the terminal, where it can ask.
  */
 #[AsCommand(name: 'starter:install')]
 final class StarterInstallCommand extends Command
 {
     protected $signature = 'starter:install
         {--mcp : Include the MCP server, so AI clients can use the API}
-        {--webhooks : Include webhooks scaffolding}';
+        {--webhooks : Include webhooks scaffolding}
+        {--defaults : Leave out the parts not given as options, without asking}';
 
     protected $description = 'Choose the starter kit\'s optional parts, then remove this installer';
 
@@ -35,14 +40,22 @@ final class StarterInstallCommand extends Command
 
     public function handle(Filesystem $files): int
     {
-        if (! $this->input->isInteractive() && ! $this->option('mcp') && ! $this->option('webhooks')) {
-            $this->components->info('Run php artisan starter:install to choose the optional parts: MCP and webhooks.');
+        if (getenv('LARAVEL_INSTALLER_DEFER_HOOKS') !== false) {
+            return self::SUCCESS;
+        }
+
+        // Symfony Console stays interactive without a terminal, where the prompts would take
+        // their defaults without asking, so it needs one too.
+        $ask = $this->input->isInteractive() && stream_isatty(STDIN) && ! $this->option('defaults');
+
+        if (! $ask && ! $this->option('defaults') && ! $this->option('mcp') && ! $this->option('webhooks')) {
+            $this->components->info('Run php artisan starter:install in a terminal to choose the optional parts, MCP and webhooks, or give them as options: --mcp, --webhooks, or --defaults for neither.');
 
             return self::SUCCESS;
         }
 
-        $mcp = $this->option('mcp') || ($this->input->isInteractive() && confirm('Include the MCP server?', default: false, hint: 'AI clients such as Claude can then use the API, with the same keys and scopes.'));
-        $webhooks = $this->option('webhooks') || ($this->input->isInteractive() && confirm('Include webhooks scaffolding?', default: false, hint: 'Creating a team then sends team.created to subscribed endpoints.'));
+        $mcp = $this->option('mcp') || ($ask && confirm('Include the MCP server?', default: false, hint: 'AI clients such as Claude can then use the API, with the same keys and scopes.'));
+        $webhooks = $this->option('webhooks') || ($ask && confirm('Include webhooks scaffolding?', default: false, hint: 'Creating a team then sends team.created to subscribed endpoints.'));
 
         if ($mcp && ! $this->installMcp($files)) {
             return self::FAILURE;
@@ -158,7 +171,10 @@ final class StarterInstallCommand extends Command
         }
 
         $composer = base_path('composer.json');
-        $files->put($composer, str_replace(",\n            \"@php artisan starter:install\"", '', $files->get($composer)));
+        $files->put($composer, str_replace([
+            ",\n            \"@php artisan starter:install\"",
+            ",\n            \"installer\": {\n                \"post-create-project\": [\n                    \"@php artisan starter:install --ansi\"\n                ]\n            }",
+        ], '', $files->get($composer)));
 
         $files->delete(__FILE__);
 

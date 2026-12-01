@@ -10,6 +10,7 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
 | `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
 | `packages/starter-nuxt` | The full stack template: the starter kit as `api/`, a Nuxt app and the generated client |
+| `packages/create-fusion-stack` | `create-fusion-stack`, which `npm create fusion-stack` runs to create either kind of app |
 | `docs` | The fusion-stack.dev docs site (VitePress) |
 | `workbench` | Playground app for trying the package by hand |
 

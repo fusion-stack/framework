@@ -7,6 +7,7 @@ composer.phar
 # Built output
 packages/sdk-ts/dist/
 packages/nuxt/dist/
+packages/create-fusion-stack/dist/
 .nuxt/
 .output/
 docs/.vitepress/cache/

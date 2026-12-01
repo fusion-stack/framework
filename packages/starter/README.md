@@ -15,9 +15,9 @@ While it creates the project, the installer asks whether to include two optional
 - **The MCP server** ([`fusion-stack/mcp`](https://fusion-stack.dev/guide/mcp)), so AI clients such as Claude can use the API with the same keys and scopes. The Teams endpoints become MCP tools.
 - **Webhooks scaffolding**: creating a team sends `team.created` to subscribed endpoints, signed and in each endpoint's pinned version.
 
-The installer removes itself once you have answered. If it could not ask, run `php artisan starter:install` yourself.
+The installer removes itself once you have answered. Without a terminal, such as in CI or under an AI agent, it cannot ask, so give the answers as options instead: `php artisan starter:install --mcp --webhooks`, or `--defaults` for neither.
 
-For a Laravel API with a Nuxt frontend in one repository, use the [full stack starter](https://github.com/fusion-stack/starter-nuxt) instead: it creates this kit as its `api/`.
+`npm create fusion-stack@latest` asks the same questions and also offers a Laravel API with a Nuxt frontend in one repository, the [full stack starter](https://github.com/fusion-stack/starter-nuxt), which creates this kit as its `api/`.
 
 The kit is thin. Everything it does comes from the `fusion-stack/laravel` package, which you update with Composer. The kit itself is only configuration and one example resource, Teams, for you to copy and then delete.
 

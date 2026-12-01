@@ -14,11 +14,12 @@ scripts/          setup, dev and api
 You need PHP 8.4+, Composer 2 and Node 22+.
 
 ```sh
-npx giget@latest gh:fusion-stack/starter-nuxt my-app
+npm create fusion-stack@latest my-app -- --nuxt
 cd my-app
-npm run setup   # creates api/, installs everything and generates the client
 npm run dev     # the API on http://localhost:8000, the web app on http://localhost:3000
 ```
+
+It asks whether to include the MCP server and webhooks, then copies this template, creates `api/` from the starter kit and generates the client. To do the same by hand, copy the template with `npx giget@latest gh:fusion-stack/starter-nuxt my-app`, then run `npm run setup` in it.
 
 Sign in as `test@example.com` with the password `password`. Then commit everything, including `api/`: from here on it is your code.
 
