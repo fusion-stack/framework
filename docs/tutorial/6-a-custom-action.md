@@ -202,4 +202,4 @@ composer check
 Tests: … passed (… assertions)
 ```
 
-Next: generating the SDK and building a Nuxt page, which is being written.
+Next: [generate the SDK and build a Nuxt page](./7-sdk-and-nuxt).
