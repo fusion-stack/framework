@@ -1,0 +1,69 @@
+# API keys and scopes. The playground seeds keys with fixed values: fs_test_playground_read
+# (orders:read, customers:read), fs_test_playground_write (orders:*, customers:*), both pinned to
+# 2026-11-30.atlas, and fs_test_playground_pinned (*, pinned to 2026-06-01). Cancelling an order
+# needs orders:write. Order 1 is shipped, so a request that gets past the scope check gets a 409.
+
+- name: a guest gets a 401 on a route that needs a scope
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas } }
+  response:
+    status: 401
+    json:
+      errors:
+        - { status: '401', code: unauthenticated, title: Unauthorized, detail: Authenticate to use this endpoint. }
+
+- name: an unknown key is a guest
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_not_a_key } }
+  response: { status: 401, json: { errors: [{ code: unauthenticated }] } }
+
+- name: an unknown key may still use public routes
+  request: { method: GET, path: /v1/order-statuses, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_not_a_key } }
+  response: { status: 200 }
+
+- name: other authorization schemes are guests
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Basic ZnNfdGVzdDp4 } }
+  response: { status: 401 }
+
+- name: a key without the scope gets a 403 that names it
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_read } }
+  response:
+    status: 403
+    json:
+      errors:
+        - status: '403'
+          code: insufficient_scope
+          title: Insufficient scope
+          detail: This request needs the [orders:write] scope.
+          meta: { required_scope: 'orders:write' }
+
+- name: scopes are checked before the record is looked up
+  request: { method: POST, path: /v1/orders/999999/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_read } }
+  response: { status: 403, json: { errors: [{ code: insufficient_scope }] } }
+
+- name: a wildcard scope grants the scopes it covers
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_write } }
+  response: { status: 409, json: { errors: [{ code: order_not_cancellable }] } }
+
+- name: '* grants every scope'
+  request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_pinned } }
+  response: { status: 409 }
+
+- name: a key's pinned version applies without an Api-Version header
+  request: { method: GET, path: /v1/customers/1, headers: { Authorization: Bearer fs_test_playground_read } }
+  response:
+    status: 200
+    headers: { Api-Version: 2026-11-30.atlas }
+    json: { data: { attributes: { full_name: '/./', name: $absent } } }
+
+- name: the Api-Version header wins over a key's pin
+  request: { method: GET, path: /v1/customers/1, headers: { Api-Version: 2026-06-01, Authorization: Bearer fs_test_playground_read } }
+  response:
+    status: 200
+    headers: { Api-Version: 2026-06-01 }
+    json: { data: { attributes: { name: '/./', full_name: $absent } } }
+
+- name: a scope error is not kept for idempotent replays
+  steps:
+    - request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_read, Idempotency-Key: conformance-scope } }
+      response: { status: 403 }
+    - request: { method: POST, path: /v1/orders/1/cancel, headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_read, Idempotency-Key: conformance-scope } }
+      response: { status: 403, headers: { Idempotent-Replayed: $absent } }

@@ -78,8 +78,11 @@ where
     };
     let scope = request
         .extension::<Context>()
-        .and_then(|context| context.client.clone())
-        .map_or_else(|| "guest".to_owned(), |client| format!("client:{client}"));
+        .and_then(|context| context.client.as_ref())
+        .map_or_else(
+            || "guest".to_owned(),
+            |client| format!("client:{}", client.idempotency_scope),
+        );
     let path = request.path().trim_start_matches('/').to_owned();
     let store_key = format!(
         "fusion-stack:idempotency:{}",
@@ -176,7 +179,10 @@ async fn remember(
 ) -> Response {
     let http = response.into_http();
     let status = http.status().as_u16();
-    let storable = (200..300).contains(&status) || ((400..500).contains(&status) && status != 429);
+    // PHP checks scopes before it looks at the key, so a scope error is not kept either.
+    let denied = laravel::context::get_hidden::<bool>(crate::auth::DENIED).unwrap_or(false);
+    let storable = !denied
+        && ((200..300).contains(&status) || ((400..500).contains(&status) && status != 429));
     if !storable {
         return Response::from_http(http);
     }

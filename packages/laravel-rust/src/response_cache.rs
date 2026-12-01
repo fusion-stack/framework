@@ -110,7 +110,12 @@ impl Middleware for CacheResponse {
         let account = if self.shared {
             None
         } else {
-            Some(context.client.clone().unwrap_or_else(|| "guest".to_owned()))
+            Some(
+                context
+                    .client
+                    .as_ref()
+                    .map_or_else(|| "guest".to_owned(), |client| client.id.clone()),
+            )
         };
         let key = key(&request, account.as_deref());
         let tags: Vec<String> = self.tags.iter().map(|tag| tag_for(tag, &request)).collect();

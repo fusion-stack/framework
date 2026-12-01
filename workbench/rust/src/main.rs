@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::versioning::{Deprecated, Versions};
-use fusion_stack::{CacheControl, CacheResponse, Config, FusionStack};
+use fusion_stack::{CacheControl, CacheResponse, Config, FusionStack, RequiresScope};
 use laravel::prelude::*;
 
 fn resources() -> [Resource; 2] {
@@ -121,7 +121,12 @@ fn main() -> ExitCode {
                         CacheControl::new("private, max-age=30"),
                         CacheResponse::new(60).tags(["orders:{order}", "customers"]),
                     ));
-                    route.post("/orders/{order}/cancel", api::orders_cancel);
+                    route
+                        .post("/orders/{order}/cancel", api::orders_cancel)
+                        .middleware(
+                            RequiresScope::new("orders:write")
+                                .describe("Change orders, such as cancelling them."),
+                        );
                     route.post(
                         "/orders/{order}/resend-confirmation",
                         api::resend_confirmation,

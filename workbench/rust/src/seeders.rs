@@ -2,6 +2,7 @@
 //! customers with three orders each, order 1 shipped and order 2 pending), with fixed values
 //! instead of random ones.
 
+use fusion_stack::auth::api_keys;
 use laravel::db::{self, seeder, values};
 
 const CUSTOMERS: [(&str, &str); 5] = [
@@ -46,6 +47,50 @@ pub async fn database() -> laravel::Result<()> {
                 })
                 .await?;
         }
+    }
+
+    // Keys with fixed values for the request console. Real keys come from api_keys::issue().
+    for (plain, name, scopes, version, tier) in [
+        (
+            "fs_test_playground_read",
+            "Read only",
+            &["orders:read", "customers:read"][..],
+            "2026-11-30.atlas",
+            None,
+        ),
+        (
+            "fs_test_playground_write",
+            "Read and write",
+            &["orders:*", "customers:*"][..],
+            "2026-11-30.atlas",
+            None,
+        ),
+        (
+            "fs_test_playground_pinned",
+            "Pinned to 2026-06-01",
+            &["*"][..],
+            "2026-06-01",
+            None,
+        ),
+        (
+            "fs_test_playground_sandbox",
+            "Sandbox tier: 3 requests a minute",
+            &["*"][..],
+            "2026-11-30.atlas",
+            Some("sandbox"),
+        ),
+    ] {
+        api_keys::insert(
+            plain,
+            api_keys::Issue {
+                name: name.to_owned(),
+                scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
+                version: Some(version.to_owned()),
+                rate_limit_tier: tier.map(str::to_owned),
+                test: true,
+            },
+        )
+        .await?;
     }
     Ok(())
 }

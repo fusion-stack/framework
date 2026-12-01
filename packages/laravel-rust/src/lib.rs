@@ -29,6 +29,7 @@
 //!     });
 //! ```
 
+pub mod auth;
 pub mod errors;
 mod http_cache;
 pub mod idempotency;
@@ -50,6 +51,7 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{Middleware, Next, Request, Response};
 use serde_json::Value;
 
+pub use crate::auth::RequiresScope;
 pub use crate::http_cache::CacheControl;
 pub use crate::response_cache::CacheResponse;
 
@@ -70,6 +72,8 @@ pub struct Config {
     pub(crate) http_cache: HttpCacheConfig,
     pub(crate) response_cache: ResponseCacheConfig,
     pub(crate) idempotency: IdempotencyConfig,
+    pub(crate) auth: bool,
+    pub(crate) client_resolver: Option<auth::ClientResolver>,
 }
 
 /// `api.idempotency` in the PHP package.
@@ -118,6 +122,8 @@ impl Default for Config {
                 enabled: true,
                 store: None,
             },
+            auth: true,
+            client_resolver: None,
             idempotency: IdempotencyConfig {
                 enabled: true,
                 methods: ["POST", "PATCH", "DELETE"].map(str::to_owned).to_vec(),
@@ -221,6 +227,22 @@ impl Config {
         self
     }
 
+    /// Whether requests are resolved to API clients (`api.auth.enabled`, on). Off, every request
+    /// is a guest's.
+    #[must_use]
+    pub const fn auth(mut self, enabled: bool) -> Self {
+        self.auth = enabled;
+        self
+    }
+
+    /// Your own authentication, tried before the crate's API keys, as `api.auth.guards` and
+    /// `api.auth.resolvers` add guards in PHP. See [`auth::resolver`].
+    #[must_use]
+    pub fn client_resolver(mut self, resolver: auth::ClientResolver) -> Self {
+        self.client_resolver = Some(resolver);
+        self
+    }
+
     /// Whether requests with an `Idempotency-Key` run once (`api.idempotency.enabled`, on).
     #[must_use]
     pub const fn idempotency(mut self, enabled: bool) -> Self {
@@ -281,8 +303,8 @@ pub(crate) struct Context {
     pub(crate) state: Arc<State>,
     pub(crate) version: Option<(ApiVersion, Vec<Arc<dyn VersionChange>>)>,
     pub(crate) route: String,
-    /// The API client's ID, which scopes cached responses.
-    pub(crate) client: Option<String>,
+    /// The API client, or `None` for a guest.
+    pub(crate) client: Option<auth::ApiClient>,
 }
 
 pub(crate) struct State {
@@ -347,11 +369,16 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
         .config
         .request_ids
         .then(|| request_id::assign(&mut request));
+    let client = if state.config.auth {
+        auth::resolve(state.config.client_resolver.as_ref(), &request).await?
+    } else {
+        None
+    };
     let context = Context {
         state: Arc::clone(&state),
         version: None,
         route: route_of(&request),
-        client: None,
+        client,
     };
     request.extensions_mut().insert(context);
 
@@ -406,8 +433,17 @@ async fn versioned(
     next: Next,
 ) -> laravel::Result<Response> {
     // Errors here have no version yet, so they go to the application's error handler as they are.
+    // The header, then the client's pinned version, then the default.
+    let pinned = request
+        .extension::<Context>()
+        .and_then(|context| context.client.as_ref()?.version.clone());
+    let header = request
+        .header(versioning::HEADER)
+        .map(str::trim)
+        .filter(|header| !header.is_empty())
+        .or(pinned.as_deref());
     let version = registry
-        .resolve(request.header(versioning::HEADER), time::now())
+        .resolve(header, time::now())
         .map_err(|error| error.into_error())?;
 
     let route = route_of(&request);
