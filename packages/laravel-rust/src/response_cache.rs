@@ -230,18 +230,85 @@ fn tag_for(tag: &str, request: &Request) -> String {
     tag
 }
 
-/// The request's key: its method (HEAD as GET), path, client and query, without the version.
-fn key(request: &Request, account: Option<&str>) -> String {
-    let parts = json!({
+/// The request's response cache key and what it is made of, as the PHP package's `CacheKey`
+/// makes them: the method (HEAD as GET), path, pinned version, client (`guest` without one) and
+/// query, with `include` and `fields` values in any order. The key is the same in both packages.
+#[must_use]
+pub fn cache_key(request: &Request) -> (String, Value) {
+    let context = request.extension::<Context>();
+    let version = context
+        .and_then(|context| context.version.as_ref())
+        .map(|(version, _)| version.to_string());
+    let account = context
+        .and_then(|context| context.client.as_ref())
+        .map_or_else(|| "guest".to_owned(), |client| client.id.clone());
+    let parts = parts(request, version.as_deref(), Some(&account));
+    (key_of(&parts), parts)
+}
+
+fn parts(request: &Request, version: Option<&str>, account: Option<&str>) -> Value {
+    json!({
         "method": "GET",
         "path": format!("/{}", request.path().trim_start_matches('/')),
+        "version": version,
         "account": account,
         "query": normalise(query_string::parse(request.uri().query().unwrap_or_default()), None),
-    });
+    })
+}
+
+fn key_of(parts: &Value) -> String {
     format!(
         "fusion-stack:{:032x}",
-        xxhash_rust::xxh3::xxh3_128(parts.to_string().as_bytes())
+        xxhash_rust::xxh3::xxh3_128(php_json(parts).as_bytes())
     )
+}
+
+/// The request's key without the version, so every version shares the latest-version entry.
+fn key(request: &Request, account: Option<&str>) -> String {
+    key_of(&parts(request, None, account))
+}
+
+/// JSON as PHP's `json_encode` writes it by default: `/` and non-ASCII characters escaped, and
+/// an empty object as `[]`.
+fn php_json(value: &Value) -> String {
+    match value {
+        Value::String(text) => {
+            let mut out = String::from("\"");
+            for unit in text.encode_utf16() {
+                match unit {
+                    0x22 => out.push_str("\\\""),
+                    0x5C => out.push_str("\\\\"),
+                    0x2F => out.push_str("\\/"),
+                    0x08 => out.push_str("\\b"),
+                    0x0C => out.push_str("\\f"),
+                    0x0A => out.push_str("\\n"),
+                    0x0D => out.push_str("\\r"),
+                    0x09 => out.push_str("\\t"),
+                    0x20..=0x7E => out.push(char::from(u8::try_from(unit).unwrap_or(b'?'))),
+                    _ => out.push_str(&format!("\\u{unit:04x}")),
+                }
+            }
+            out.push('"');
+            out
+        }
+        Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(php_json).collect::<Vec<_>>().join(",")
+        ),
+        Value::Object(map) if map.is_empty() => "[]".to_owned(),
+        Value::Object(map) => format!(
+            "{{{}}}",
+            map.iter()
+                .map(|(key, value)| format!(
+                    "{}:{}",
+                    php_json(&Value::String(key.clone())),
+                    php_json(value)
+                ))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+        other => other.to_string(),
+    }
 }
 
 fn normalise(query: Map<String, Value>, parent: Option<&str>) -> Value {
@@ -292,7 +359,7 @@ async fn entry_key(store: &Repository, key: &str, tags: &[String]) -> laravel::R
 mod tests {
     use serde_json::json;
 
-    use super::normalise;
+    use super::{normalise, php_json};
     use crate::query_string;
 
     #[test]
@@ -309,5 +376,15 @@ mod tests {
         // Sorts are ordered, so their order still matters.
         let c = normalise(query_string::parse("sort=y,-x"), None);
         assert_eq!(c, json!({ "sort": "y,-x" }));
+    }
+
+    #[test]
+    fn keys_hash_the_parts_as_php_encodes_them() {
+        // php -r 'echo json_encode(["path" => "/v1/x", "q" => [], "n" => null, "u" => "é\"", "a" => [1]]);'
+        let parts = json!({ "path": "/v1/x", "q": {}, "n": null, "u": "é\"", "a": [1] });
+        assert_eq!(
+            php_json(&parts),
+            r#"{"path":"\/v1\/x","q":[],"n":null,"u":"\u00e9\"","a":[1]}"#
+        );
     }
 }

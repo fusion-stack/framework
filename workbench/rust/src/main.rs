@@ -2,6 +2,7 @@
 //! `workbench/php`, built with fusion-stack-laravel-rust, so `spec/conformance` runs against both.
 
 mod api;
+mod docs;
 mod seeders;
 mod versioning;
 
@@ -20,6 +21,7 @@ fn resources() -> [Resource; 2] {
             .attribute("full_name", Kind::String)
             .attribute("email", Kind::String)
             .attribute("created_at", Kind::Timestamp)
+            .nullable()
             .has_many("orders", "orders", "customer_id")
             .describe("full_name", "The customer's name as they gave it.")
             .describe("orders", "Orders the customer has placed, newest first."),
@@ -29,6 +31,7 @@ fn resources() -> [Resource; 2] {
             .attribute("total_cents", Kind::Integer)
             .attribute("currency", Kind::String)
             .attribute("created_at", Kind::Timestamp)
+            .nullable()
             .belongs_to("customer", "customers", "customer_id")
             .describe("reference", "Shown to the customer on receipts and emails.")
             .describe_values(
@@ -53,7 +56,7 @@ fn resources() -> [Resource; 2] {
 fn fusion_stack() -> FusionStack {
     let [customers, orders] = resources();
     // Versioning is on in the playground so Api-Version handling can be tried by hand.
-    FusionStack::new(
+    FusionStack::new(docs::describe(
         Config::new()
             .resource(customers)
             .resource(orders)
@@ -82,7 +85,7 @@ fn fusion_stack() -> FusionStack {
                     .upgrade_guide_url("https://fusion-stack.dev/upgrading")
                     .changelog_url("https://fusion-stack.dev/changelog"),
             ),
-    )
+    ))
 }
 
 fn main() -> ExitCode {
@@ -115,9 +118,12 @@ fn main() -> ExitCode {
             routing.api(|route| {
                 route.post("/webhooks/receiver/{endpoint}", api::webhook_receiver);
                 route.get("/webhooks", api::webhooks_overview);
+                // The OpenAPI document. ?version=2026-06-01 for an older version.
+                route.get("/openapi.json", fusion_stack::openapi::serve);
             });
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {
+                    route.get("/cache-key", api::cache_key);
                     route
                         .get("/customers", api::customers_index)
                         .middleware(CacheControl::new("private, max-age=10"));

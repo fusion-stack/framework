@@ -29,10 +29,14 @@
 //!     });
 //! ```
 
+// Resource rendering, query strings and name translation serve ApiQuery, which needs a database.
+#![cfg_attr(not(feature = "database"), allow(dead_code))]
+
 pub mod auth;
 pub mod errors;
 mod http_cache;
 pub mod idempotency;
+pub mod openapi;
 #[cfg(feature = "database")]
 pub mod query;
 mod query_string;
@@ -80,6 +84,7 @@ pub struct Config {
     pub(crate) client_resolver: Option<auth::ClientResolver>,
     pub(crate) rate_limit: RateLimitConfig,
     pub(crate) track_usage: bool,
+    pub(crate) openapi: openapi::Settings,
     #[cfg(feature = "database")]
     pub(crate) webhooks: webhooks::Settings,
 }
@@ -140,6 +145,7 @@ impl Default for Config {
             auth: true,
             client_resolver: None,
             track_usage: true,
+            openapi: openapi::Settings::default(),
             #[cfg(feature = "database")]
             webhooks: webhooks::Settings::default(),
             rate_limit: RateLimitConfig {
@@ -301,6 +307,49 @@ impl Config {
     pub fn webhook_queue(mut self, connection: Option<&str>, queue: Option<&str>) -> Self {
         self.webhooks.connection = connection.map(str::to_owned);
         self.webhooks.queue = queue.map(str::to_owned);
+        self
+    }
+
+    /// Describes an endpoint for the OpenAPI document, by its method and URI, such as
+    /// `GET /v1/orders`.
+    #[must_use]
+    pub fn endpoint(mut self, route: &str, endpoint: openapi::Endpoint) -> Self {
+        self.openapi.endpoints.retain(|(known, _)| known != route);
+        self.openapi.endpoints.push((route.to_owned(), endpoint));
+        self
+    }
+
+    /// The OpenAPI document's title and description (`api.openapi.title`, the app's name, and
+    /// `api.openapi.description`).
+    #[must_use]
+    pub fn openapi_info(mut self, title: &str, description: Option<&str>) -> Self {
+        self.openapi.title = Some(title.to_owned());
+        self.openapi.description = description.map(str::to_owned);
+        self
+    }
+
+    /// The servers the OpenAPI document lists (`api.openapi.servers`, `APP_URL`).
+    #[must_use]
+    pub fn openapi_servers<I: IntoIterator<Item = S>, S: Into<String>>(mut self, urls: I) -> Self {
+        self.openapi.servers = Some(urls.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The document's version while API versioning is off (`api.openapi.version`, `1.0.0`).
+    #[must_use]
+    pub fn openapi_version(mut self, version: &str) -> Self {
+        version.clone_into(&mut self.openapi.version);
+        self
+    }
+
+    /// The application's own error codes, listed in the OpenAPI document with the package's
+    /// (`api.openapi.error_codes`).
+    #[must_use]
+    pub fn error_codes<I: IntoIterator<Item = Arc<dyn errors::ErrorCode>>>(
+        mut self,
+        codes: I,
+    ) -> Self {
+        self.openapi.error_codes.extend(codes);
         self
     }
 

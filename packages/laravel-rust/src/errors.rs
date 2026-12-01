@@ -27,6 +27,8 @@ struct Entry {
     code: String,
     status: u16,
     title: String,
+    #[serde(default)]
+    description: String,
 }
 
 /// The shared error table, `spec/error-codes.json`, which every Fusion Stack server package sends.
@@ -44,6 +46,10 @@ pub trait ErrorCode: fmt::Debug + Send + Sync {
     fn status(&self) -> u16;
     /// A short, human-readable summary that does not change between occurrences.
     fn title(&self) -> &str;
+    /// What the code means, for the OpenAPI document. Empty leaves it at the title.
+    fn description(&self) -> &str {
+        ""
+    }
 }
 
 macro_rules! codes {
@@ -137,6 +143,10 @@ impl ErrorCode for ApiErrorCode {
 
     fn title(&self) -> &str {
         &self.entry().title
+    }
+
+    fn description(&self) -> &str {
+        &self.entry().description
     }
 }
 

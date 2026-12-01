@@ -76,6 +76,8 @@ pub struct ApiQuery {
     pub(crate) sorts: Vec<String>,
     pub(crate) default_sort: String,
     pub(crate) pagination: Pagination,
+    /// What each filter does, for the OpenAPI document.
+    pub(crate) descriptions: Vec<(String, String)>,
     scope: Option<ScopeFn>,
 }
 
@@ -92,6 +94,7 @@ impl ApiQuery {
             sorts: Vec::new(),
             default_sort: String::new(),
             pagination: Pagination::Cursor,
+            descriptions: Vec::new(),
             scope: None,
         }
     }
@@ -158,6 +161,14 @@ impl ApiQuery {
             operators: operators.into_iter().map(Into::into).collect(),
             apply: Some(Arc::new(apply)),
         });
+        self
+    }
+
+    /// Describes a filter for the OpenAPI document, such as what `search` matches.
+    #[must_use]
+    pub fn describe(mut self, filter: &str, text: &str) -> Self {
+        self.descriptions.retain(|(name, _)| name != filter);
+        self.descriptions.push((filter.to_owned(), text.to_owned()));
         self
     }
 

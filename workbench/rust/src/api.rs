@@ -23,10 +23,13 @@ impl ErrorCode for OrderNotCancellable {
     fn title(&self) -> &str {
         "Order cannot be cancelled"
     }
+    fn description(&self) -> &str {
+        "The order has shipped or was already cancelled, so it cannot be cancelled."
+    }
 }
 
 /// Offset pagination with a total, to show the other pagination style.
-fn customers() -> ApiQuery {
+pub fn customers() -> ApiQuery {
     ApiQuery::new("customers")
         .includes(["orders"])
         .fields("customers", ["full_name", "email", "created_at", "orders"])
@@ -46,7 +49,7 @@ fn customers() -> ApiQuery {
         .pagination(Pagination::Offset { total: true })
 }
 
-fn orders() -> ApiQuery {
+pub fn orders() -> ApiQuery {
     ApiQuery::new("orders")
         .includes(["customer"])
         .fields(
@@ -74,6 +77,11 @@ fn orders() -> ApiQuery {
                     | col("orders.customer_id").is_in(customers),
             )
         })
+        .describe("status", "pending, paid, shipped or cancelled.")
+        .describe(
+            "search",
+            "Matches part of the order reference or the customer's name.",
+        )
         .sorts(["created_at", "total_cents", "reference"])
         .default_sort("-created_at")
 }
@@ -546,4 +554,11 @@ pub struct WebhookDelivery {
     pub response_status: Option<i64>,
     pub duration_ms: Option<i64>,
     pub error: Option<String>,
+}
+
+/// The response cache key for the request, and what it is made of, to see what a request
+/// shares a cached response with.
+pub async fn cache_key(request: Request) -> Json<Value> {
+    let (key, parts) = response_cache::cache_key(&request);
+    Json(json!({ "key": key, "parts": parts }))
 }

@@ -154,6 +154,7 @@ jobs:
       # The framework's database code needs a driver, which apps choose; SQLite stands in here.
       - name: The database feature
         run: |
+          cargo clippy -p fusion-stack-laravel-rust --all-targets -- -D warnings
           cargo clippy -p fusion-stack-laravel-rust --all-targets --features database,laravel/database-sqlite -- -D warnings
           cargo test -p fusion-stack-laravel-rust --features database,laravel/database-sqlite
       # The crate is published from its own folder, so it must package without the workspace.

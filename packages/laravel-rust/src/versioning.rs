@@ -448,6 +448,13 @@ impl Registry {
     }
 
     /// The version a request is pinned to: the `Api-Version` header when present, else the default.
+    /// The version a name such as `2026-06-01` or `2026-11-30.atlas` names, retired or not.
+    pub(crate) fn named(&self, name: &str) -> Option<ApiVersion> {
+        ApiVersion::parse(name)
+            .and_then(|requested| self.find(&requested))
+            .cloned()
+    }
+
     pub(crate) fn resolve(
         &self,
         header: Option<&str>,
