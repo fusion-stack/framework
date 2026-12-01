@@ -138,6 +138,47 @@ jobs:
         env:
           FUSION_STACK_CONFORMANCE_URL: http://localhost:8000
 
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # rust-toolchain.toml pins 1.99.0, the oldest Rust that Laravel for Rust supports.
+      - uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - run: cargo test --workspace --all-features
+      # The crate is published from its own folder, so it must package without the workspace.
+      - name: Crate packages on its own
+        run: cargo package -p fusion-stack-laravel-rust --allow-dirty --no-verify
+
+  conformance-rust:
+    name: Conformance (Rust playground)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.99.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Serve the playground
+        run: |
+          cargo build -p fusion-stack-playground
+          APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false \
+            target/debug/fusion-stack-playground serve --port 8010 > /tmp/playground.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:8010/up >/dev/null && exit 0; sleep 1; done
+          cat /tmp/playground.log; exit 1
+      # The same cases the PHP playground passes.
+      - run: npm test -w spec
+        env:
+          FUSION_STACK_CONFORMANCE_URL: http://localhost:8010
+
   tutorial:
     name: Tutorial
     runs-on: ubuntu-latest

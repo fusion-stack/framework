@@ -1,1 +1,341 @@
-//! Fusion Stack for Laravel for Rust.
+//! Fusion Stack for Laravel for Rust: the same API format as the `fusion-stack/laravel` PHP
+//! package, so `@fusion-stack/client` works unchanged against either backend.
+//!
+//! Register [`FusionStack`] as a service provider, which renders every error as a JSON:API error
+//! document, and attach it as middleware to your API routes:
+//!
+//! ```no_run
+//! use fusion_stack::{Config, FusionStack};
+//! use fusion_stack::versioning::Versions;
+//! use laravel::prelude::*;
+//!
+//! # async fn index() -> &'static str { "[]" }
+//! let api = FusionStack::new(Config::new().versions(Versions::new("2026-11-30")));
+//!
+//! Application::configure()
+//!     .with_providers({
+//!         let api = api.clone();
+//!         move |providers| {
+//!             providers.add(api);
+//!         }
+//!     })
+//!     .with_routing(move |routing, _| {
+//!         let api = api.clone();
+//!         routing.api(move |route| {
+//!             route.prefix("/v1").middleware(api).group(|route| {
+//!                 route.get("/orders", index);
+//!             });
+//!         });
+//!     });
+//! ```
+
+pub mod errors;
+pub mod request_id;
+mod time;
+pub mod versioning;
+
+use std::sync::Arc;
+
+use laravel::axum::body::{Body, to_bytes};
+use laravel::axum::http::{HeaderName, HeaderValue};
+use laravel::container::Registrar;
+use laravel::foundation::ServiceProvider;
+use laravel::http::{Middleware, Next, Request, Response};
+use serde_json::Value;
+
+use crate::errors::ApiError;
+use crate::versioning::{ApiVersion, Registry, Versions};
+
+/// Fusion Stack's settings, mirroring `config/api.php` in the PHP package.
+#[derive(Clone)]
+pub struct Config {
+    pub(crate) request_ids: bool,
+    pub(crate) error_paths: Vec<String>,
+    versions: Option<Versions>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            request_ids: true,
+            error_paths: vec!["*".to_owned()],
+            versions: None,
+        }
+    }
+}
+
+impl Config {
+    /// The defaults: request IDs on, every path's errors rendered as JSON:API, versioning off.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether responses carry `X-Request-Id` and errors `meta.request_id`.
+    #[must_use]
+    pub const fn request_ids(mut self, enabled: bool) -> Self {
+        self.request_ids = enabled;
+        self
+    }
+
+    /// The paths whose errors render as JSON:API error documents, such as `v1/*`. `*` matches anything.
+    #[must_use]
+    pub fn error_paths<I: IntoIterator<Item = S>, S: Into<String>>(mut self, paths: I) -> Self {
+        self.error_paths = paths.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Turns on date-based versioning.
+    #[must_use]
+    pub fn versions(mut self, versions: Versions) -> Self {
+        self.versions = Some(versions);
+        self
+    }
+}
+
+pub(crate) struct State {
+    pub(crate) config: Config,
+    registry: Option<Registry>,
+}
+
+/// Fusion Stack: a service provider that renders errors, and the middleware for API routes.
+/// Cloning it is cheap, and every clone shares the same configuration.
+#[derive(Clone)]
+pub struct FusionStack(Arc<State>);
+
+impl FusionStack {
+    /// Builds Fusion Stack from its configuration.
+    ///
+    /// # Panics
+    ///
+    /// When the versioning configuration is invalid, such as a default newer than the latest
+    /// version, with a message that says what to fix.
+    #[must_use]
+    pub fn new(config: Config) -> Self {
+        let registry = config.versions.as_ref().map(Registry::new);
+        Self(Arc::new(State { config, registry }))
+    }
+}
+
+impl ServiceProvider for FusionStack {
+    fn register(&self, app: &mut Registrar) {
+        let state = Arc::clone(&self.0);
+        app.errors().respond(move |response, error, request| {
+            errors::render(&state, response, error, request)
+        });
+        app.middleware().append(errors::AllowHeader);
+    }
+}
+
+impl Middleware for FusionStack {
+    fn handle(
+        &self,
+        request: Request,
+        next: Next,
+    ) -> impl Future<Output = laravel::Result<Response>> + Send {
+        handle(Arc::clone(&self.0), request, next)
+    }
+}
+
+fn set(response: Response, name: &str, value: &str) -> Response {
+    let mut http = response.into_http();
+    if let (Ok(name), Ok(value)) = (HeaderName::try_from(name), HeaderValue::try_from(value)) {
+        http.headers_mut().insert(name, value);
+    }
+    Response::from_http(http)
+}
+
+async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel::Result<Response> {
+    let id = state
+        .config
+        .request_ids
+        .then(|| request_id::assign(&mut request));
+
+    let mut response = match &state.registry {
+        None => next.run(request).await,
+        Some(registry) => versioned(&state, registry, request, next).await?,
+    };
+
+    if let Some(id) = id {
+        response = set(response, request_id::HEADER, id.as_str());
+    }
+    Ok(response)
+}
+
+/// The route as version changes name it: its method and URI pattern, such as `GET /v1/orders/{order}`.
+fn route_of(request: &Request) -> String {
+    let uri = request
+        .current_route()
+        .map_or_else(|| request.path().to_owned(), |route| route.uri().to_owned());
+    format!("{} {uri}", request.method())
+}
+
+async fn versioned(
+    state: &State,
+    registry: &Registry,
+    mut request: Request,
+    next: Next,
+) -> laravel::Result<Response> {
+    // Errors here have no version yet, so they go to the application's error handler as they are.
+    let version = registry
+        .resolve(request.header(versioning::HEADER), time::now())
+        .map_err(|error| error.into_error())?;
+
+    let route = route_of(&request);
+    let path = request.path().trim_start_matches('/').to_owned();
+    let method = request.method().to_string();
+
+    let response = match registry.assert_route_available(&route, &method, &path, &version) {
+        Err(error) => error_response(state, *error, &request),
+        Ok(()) => {
+            let legacy = registry.legacy_handler(&route, &version);
+            let before = legacy.as_ref().map(|(_, date)| date.clone());
+            let changes = registry.changes_after(&version, before.as_deref());
+
+            if !changes.is_empty() {
+                let (changes, route) = (changes.clone(), route.clone());
+                request.transform_input(move |payload| {
+                    let types = versioning::document::types(&Value::Object(payload.clone()));
+                    for change in &changes {
+                        if versioning::applies_to(change.as_ref(), &types, &route) {
+                            change.transform_request(payload);
+                        }
+                    }
+                });
+            }
+
+            let response = match legacy {
+                Some((handler, _)) => match handler(request).await {
+                    Ok(response) => response,
+                    // The error handler renders it on the way out, as it would a handler's error.
+                    Err(error) => Response::new(error),
+                },
+                None => next.run(request).await,
+            };
+            transform_response(response, &changes, &route).await
+        }
+    };
+
+    Ok(headers_for(registry, &version, response))
+}
+
+/// Renders an error to a response here, rather than returning it, so the version and deprecation
+/// headers still go on it.
+fn error_response(state: &State, error: ApiError, request: &Request) -> Response {
+    let status = laravel::http::StatusCode::from_u16(error.status())
+        .unwrap_or(laravel::http::StatusCode::INTERNAL_SERVER_ERROR);
+    let error = error.into_error();
+    errors::render(state, Response::new(status), &error, request)
+}
+
+/// Adds the `Api-Version` header and, for deprecated versions, `Deprecation`, `Sunset` and `Link`.
+fn headers_for(registry: &Registry, version: &ApiVersion, response: Response) -> Response {
+    let mut response = set(response, "api-version", &version.to_string());
+    if let Some(deprecation) = registry.deprecation(version) {
+        response = set(response, "deprecation", &format!("@{}", deprecation.since));
+        if let Some(sunset) = deprecation.sunset {
+            response = set(response, "sunset", &time::http_date(sunset));
+        }
+        if let Some(url) = registry
+            .changelog_url
+            .as_ref()
+            .or(registry.upgrade_guide_url.as_ref())
+        {
+            response = set(
+                response,
+                "link",
+                &format!("<{url}>; rel=\"deprecation\"; type=\"text/html\""),
+            );
+        }
+    }
+    response
+}
+
+/// Runs the version changes' response transforms, newest first, on a JSON response.
+async fn transform_response(
+    response: Response,
+    changes: &[Arc<dyn versioning::VersionChange>],
+    route: &str,
+) -> Response {
+    if changes.is_empty() {
+        return response;
+    }
+    let http = response.into_http();
+    let is_json = http
+        .headers()
+        .get(laravel::axum::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.contains("json"));
+    if !is_json {
+        return Response::from_http(http);
+    }
+
+    let (mut parts, body) = http.into_parts();
+    let Ok(bytes) = to_bytes(body, usize::MAX).await else {
+        return Response::from_http(laravel::axum::http::Response::from_parts(
+            parts,
+            Body::empty(),
+        ));
+    };
+    let Ok(mut document) = serde_json::from_slice::<Value>(&bytes) else {
+        return Response::from_http(laravel::axum::http::Response::from_parts(
+            parts,
+            Body::from(bytes),
+        ));
+    };
+
+    let types = versioning::document::types(&document);
+    for change in changes.iter().rev() {
+        if versioning::applies_to(change.as_ref(), &types, route) {
+            change.transform_response(&mut document);
+        }
+    }
+
+    let body = serde_json::to_vec(&document).unwrap_or_else(|_| bytes.to_vec());
+    parts
+        .headers
+        .remove(laravel::axum::http::header::CONTENT_LENGTH);
+    Response::from_http(laravel::axum::http::Response::from_parts(
+        parts,
+        Body::from(body),
+    ))
+}
+
+/// Whether `text` matches `pattern`, where `*` matches any run of characters.
+pub(crate) fn glob(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or_default();
+    let Some(mut rest) = text.strip_prefix(first) else {
+        return false;
+    };
+    let parts: Vec<&str> = parts.collect();
+    let Some((last, middle)) = parts.split_last() else {
+        return rest.is_empty();
+    };
+    for part in middle {
+        match rest.find(part) {
+            Some(index) => rest = &rest[index + part.len()..],
+            None => return false,
+        }
+    }
+    rest.len() >= last.len() && rest.ends_with(last)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glob;
+
+    #[test]
+    fn globs_match_like_laravels_str_is() {
+        assert!(glob("*", "anything"));
+        assert!(glob("v1/*", "v1/orders/1"));
+        assert!(!glob("v1/*", "v2/orders"));
+        assert!(glob(
+            "GET /v1/orders/*/summary",
+            "GET /v1/orders/{order}/summary"
+        ));
+        assert!(!glob("GET /v1/orders", "GET /v1/orders/{order}"));
+        assert!(glob("a*b*c", "abc"));
+        assert!(!glob("a*bc", "abc*"));
+    }
+}

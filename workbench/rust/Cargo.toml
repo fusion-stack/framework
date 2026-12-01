@@ -8,4 +8,6 @@ publish = false
 
 [dependencies]
 fusion_stack = { package = "fusion-stack-laravel-rust", path = "../../packages/laravel-rust" }
-laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false, features = ["database-sqlite"] }
+laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }

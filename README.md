@@ -48,16 +48,18 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | Path | Package |
 | --- | --- |
 | `packages/laravel` | `fusion-stack/laravel`, the core Composer package |
+| `packages/laravel-rust` | `fusion-stack-laravel-rust`, the crate for Laravel for Rust |
+| `spec` | The API format both server packages implement: error codes and HTTP conformance cases |
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
 | `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
 | `packages/starter-nuxt` | The full stack template: the starter kit as `api/`, a Nuxt app and the generated client |
 | `packages/create` | `@fusion-stack/create`, which `npm create @fusion-stack` runs to create either kind of app |
 | `docs` | The fusion-stack.dev docs site (VitePress) |
-| `workbench` | Playground app for trying the package by hand |
+| `workbench/php`, `workbench/rust` | Playground apps for trying each server package by hand |
 
 ### Requirements
 
-PHP 8.4+ with `mbstring`, `intl`, `bcmath` and `pdo_sqlite`, Composer 2, and Node 22+.
+PHP 8.4+ with `mbstring`, `intl`, `bcmath` and `pdo_sqlite`, Composer 2, Node 22+, and Rust 1.99+ for the Rust crate.
 
 ### Getting started
 
@@ -66,6 +68,7 @@ composer install
 npm install
 composer check   # Pint, PHPStan and Pest
 npm test
+cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
 ### Releasing
@@ -91,6 +94,19 @@ Open `/` for a request console with example requests, or call the API directly:
 curl -g 'http://127.0.0.1:8000/v1/orders?include=customer&fields[orders]=reference,status'
 ```
 
+The Rust playground in `workbench/rust/` serves the same API with `fusion-stack-laravel-rust`:
+
+```bash
+cargo build -p fusion-stack-playground
+APP_KEY="base64:$(head -c32 /dev/urandom | base64)" target/debug/fusion-stack-playground serve --port 8010
+```
+
+Both playgrounds must pass the shared conformance cases in `spec/conformance/`:
+
+```bash
+FUSION_STACK_CONFORMANCE_URL=http://127.0.0.1:8010 npm test -w spec
+```
+
 To work on the starter kit, install it against the local packages and use it like any Laravel app:
 
 ```bash
@@ -100,7 +116,7 @@ cd packages/starter && composer check && php artisan serve
 
 `bin/starter-install` also links the kit as the full stack template's `api/`; `npm run dev --workspace @app/web` then serves the template's Nuxt app against it, with `API_URL` set to the kit's URL.
 
-In an Amp orb, `amp orb services ensure` starts the playground, the starter kit and its Nuxt app, and the docs site, and prints their portal URLs.
+In an Amp orb, `amp orb services ensure` starts both playgrounds, the starter kit and its Nuxt app, and the docs site, and prints their portal URLs.
 
 ## License
 
