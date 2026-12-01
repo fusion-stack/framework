@@ -1,0 +1,157 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * Fails when the docs' Reference section (docs/reference/) leaves out part of the packages'
+ * public surface, so the reference cannot fall behind the code. It reads the surface from the
+ * code itself: artisan commands, error codes, attributes, config keys, ApiQuery's options,
+ * VersionChange's helpers, the testing helpers and the HTTP headers. Run by CI.
+ */
+
+use FusionStack\Laravel\Errors\ApiErrorCode;
+use FusionStack\Laravel\Query\ApiQuery;
+use FusionStack\Laravel\Testing\ApiTestResponse;
+use FusionStack\Laravel\Testing\InteractsWithApi;
+use FusionStack\Laravel\Testing\PendingApiRequest;
+use FusionStack\Laravel\Testing\TransformsVersionChanges;
+use FusionStack\Laravel\Versioning\VersionChange;
+use FusionStack\Mcp\Testing\InteractsWithMcp;
+use Symfony\Component\Console\Attribute\AsCommand;
+
+$root = dirname(__DIR__);
+require $root.'/vendor/autoload.php';
+
+$reference = $root.'/docs/reference';
+$missing = [];
+
+/** Fails each name not found in the page, as `$format` with %s replaced by the name. */
+$expect = function (string $page, array $names, string $format, string $what) use ($reference, &$missing): void {
+    $content = is_file("{$reference}/{$page}") ? (string) file_get_contents("{$reference}/{$page}") : '';
+
+    foreach ($names as $name) {
+        if (! str_contains($content, sprintf($format, $name))) {
+            $missing[] = "docs/reference/{$page}: {$what} ".sprintf($format, $name);
+        }
+    }
+};
+
+/** Classes declared in a package's src directory. */
+$classes = function (string $package) use ($root): array {
+    $found = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/packages/{$package}/src")) as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+
+        $source = (string) file_get_contents($file->getPathname());
+
+        if (preg_match('/^namespace\s+([^;]+);/m', $source, $namespace) === 1
+            && preg_match('/^(?:final\s+|abstract\s+|readonly\s+)*(?:class|interface|trait|enum)\s+(\w+)/m', $source, $class) === 1) {
+            $found[] = $namespace[1].'\\'.$class[1];
+        }
+    }
+
+    return $found;
+};
+
+$all = [...$classes('laravel'), ...$classes('mcp')];
+
+// Artisan commands, each with a heading of its own.
+$commands = [];
+foreach ($all as $class) {
+    foreach ((new ReflectionClass($class))->getAttributes(AsCommand::class) as $attribute) {
+        $commands[] = $attribute->newInstance()->name;
+    }
+}
+$expect('commands.md', $commands, '## `%s`', 'no heading for');
+
+// Error codes.
+$expect('errors.md', array_map(fn (ApiErrorCode $code): string => $code->value, ApiErrorCode::cases()), '`%s`', 'no entry for');
+
+// PHP attributes, each with a heading of its own.
+$attributes = [];
+foreach ($all as $class) {
+    $reflection = new ReflectionClass($class);
+
+    if ($reflection->getAttributes(Attribute::class) !== []) {
+        $attributes[] = $reflection->getShortName();
+    }
+}
+$expect('attributes.md', $attributes, '## `#[%s]`', 'no heading for');
+
+// Config keys, two levels deep: `versions.enabled`, under a `## versions` heading.
+$config = function (string $file, string $page) use ($root, $reference, &$missing): void {
+    $content = is_file("{$reference}/{$page}") ? (string) file_get_contents("{$reference}/{$page}") : '';
+    $values = require "{$root}/packages/{$file}";
+
+    foreach ($values as $key => $value) {
+        // The section's text runs from its heading to the next ## heading.
+        $section = preg_match('/^## `'.preg_quote((string) $key, '/').'`\n(.*?)(?=^## |\z)/ms', $content, $match) === 1 ? $match[1] : null;
+
+        if ($section === null) {
+            $missing[] = "docs/reference/{$page}: no heading for ## `{$key}`";
+
+            continue;
+        }
+
+        foreach (is_array($value) && ! array_is_list($value) ? array_keys($value) : [] as $child) {
+            if (! str_contains($section, "`{$child}`")) {
+                $missing[] = "docs/reference/{$page}: no entry for `{$child}` under ## `{$key}`";
+            }
+        }
+    }
+};
+$config('laravel/config/api.php', 'configuration.md');
+
+// The MCP package's config, under its own heading.
+$mcpConfig = require "{$root}/packages/mcp/config/api-mcp.php";
+$expect('configuration.md', array_keys($mcpConfig), '`%s`', 'no entry for the MCP option');
+
+// What ApiQuery subclasses set and call.
+$query = new ReflectionClass(ApiQuery::class);
+$expect('queries.md', array_map(fn (ReflectionProperty $property): string => $property->getName(), array_filter(
+    $query->getProperties(ReflectionProperty::IS_PROTECTED),
+    fn (ReflectionProperty $property): bool => ! $property->isReadOnly(),
+)), '`$%s`', 'no entry for');
+$expect('queries.md', [
+    ...array_map(fn (ReflectionMethod $method): string => $method->getName(), array_filter($query->getMethods(ReflectionMethod::IS_PUBLIC), fn (ReflectionMethod $method): bool => ! $method->isConstructor())),
+    'scope',
+], '`%s()`', 'no entry for');
+
+// VersionChange's properties and helpers.
+$change = new ReflectionClass(VersionChange::class);
+$expect('version-changes.md', array_map(fn (ReflectionProperty $property): string => $property->getName(), $change->getProperties(ReflectionProperty::IS_PUBLIC)), '`$%s`', 'no entry for');
+$expect('version-changes.md', array_map(fn (ReflectionMethod $method): string => $method->getName(), array_filter(
+    $change->getMethods(ReflectionMethod::IS_PUBLIC | ReflectionMethod::IS_PROTECTED),
+    fn (ReflectionMethod $method): bool => $method->getDeclaringClass()->getName() === VersionChange::class && ! $method->isFinal(),
+)), '`%s()`', 'no entry for');
+
+// Testing helpers.
+$helpers = [];
+foreach ([ApiTestResponse::class, PendingApiRequest::class, InteractsWithApi::class, TransformsVersionChanges::class, InteractsWithMcp::class] as $class) {
+    foreach ((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC | ReflectionMethod::IS_PROTECTED) as $method) {
+        if ($method->getDeclaringClass()->getName() === $class && ! $method->isConstructor()) {
+            $helpers[] = $method->getName();
+        }
+    }
+}
+$expect('testing.md', array_unique($helpers), '`%s()`', 'no entry for');
+
+// HTTP headers the packages read or send, from their HEADER constants.
+$headers = [];
+foreach ($all as $class) {
+    foreach ((new ReflectionClass($class))->getReflectionConstants() as $constant) {
+        if (str_ends_with($constant->getName(), 'HEADER') && is_string($constant->getValue())) {
+            $headers[] = $constant->getValue();
+        }
+    }
+}
+$expect('http.md', array_unique([...$headers, 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After', 'ETag', 'If-None-Match', 'Cache-Control', 'Vary', 'Deprecation', 'Sunset']), '`%s`', 'no entry for');
+
+if ($missing !== []) {
+    fwrite(STDERR, "The Reference section is missing:\n  ".implode("\n  ", $missing)."\n");
+    exit(1);
+}
+
+echo "The Reference section covers the packages' public surface.\n";

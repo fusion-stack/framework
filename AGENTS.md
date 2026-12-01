@@ -20,6 +20,7 @@ Run from the repository root.
 - `composer build` recreates and seeds the playground SQLite database; `composer serve` builds and serves it.
 - `vendor/bin/testbench <command>` runs artisan commands against the playground app, e.g. `vendor/bin/testbench route:list` or `vendor/bin/testbench api:version:list`. The playground sets its versions in `WorkbenchServiceProvider`, not a config file, so `api:version:make` and `api:version:release` (which edit `config/api.php`) are exercised by tests instead.
 - `bin/tutorial-test [step]` builds the "Build your first API" project (`docs/tutorial/`) by running each page's commands in order against this checkout's packages, and checks every output the pages show; its header explains the Markdown conventions it reads. Code the reader writes lives in `docs/tutorial/code/<step>/` and is included with `<<<`. It needs ports 3000, 3080, 4873, 8000 and 8080, so stop the `playground` and `nuxt` services first. It takes a few minutes; CI runs it.
+- `php bin/docs-reference-check` fails when `docs/reference/` leaves out a command, error code, attribute, config key, ApiQuery or VersionChange member, testing helper or header the packages define; its header lists what each page must contain. CI runs it, so document new public surface there.
 - `npm run build`, `npm run typecheck` and `npm test` cover the JS workspaces. Build first: `@fusion-stack/nuxt` uses `@fusion-stack/client`'s `dist`. `FUSION_STACK_API_URL=http://localhost:8000 npm test` also runs the SDK's tests against the running playground.
 
 ## Conventions

@@ -36,6 +36,8 @@ jobs:
       # A chain of 20 version changes on a 100-item collection must add under 5 ms.
       - name: Benchmark
         run: composer bench
+      - name: Reference docs cover the packages
+        run: php bin/docs-reference-check
 
   starter:
     name: Starter kit

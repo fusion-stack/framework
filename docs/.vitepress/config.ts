@@ -16,6 +16,7 @@ export default defineConfig({
       { text: 'Guides', link: '/guide/quickstart', activeMatch: '^/guide/' },
       { text: 'Concepts', link: '/concepts/versioning', activeMatch: '^/(concepts/|glossary)' },
       { text: 'Features', link: '/features/authentication', activeMatch: '^/features/' },
+      { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
     ],
     sidebar: {
       '/tutorial/': [
@@ -56,6 +57,23 @@ export default defineConfig({
             { text: 'Rate limiting', link: '/features/rate-limiting' },
             { text: 'Webhooks', link: '/features/webhooks' },
             { text: 'OpenAPI and the API reference', link: '/features/api-reference' },
+          ],
+        },
+      ],
+      '/reference/': [
+        {
+          text: 'Reference',
+          items: [
+            { text: 'Overview', link: '/reference/' },
+            { text: 'Requests and responses', link: '/reference/requests-and-responses' },
+            { text: 'Queries', link: '/reference/queries' },
+            { text: 'Attributes', link: '/reference/attributes' },
+            { text: 'Version changes', link: '/reference/version-changes' },
+            { text: 'Errors', link: '/reference/errors' },
+            { text: 'HTTP headers', link: '/reference/http' },
+            { text: 'Configuration', link: '/reference/configuration' },
+            { text: 'Artisan commands', link: '/reference/commands' },
+            { text: 'Testing helpers', link: '/reference/testing' },
           ],
         },
       ],
