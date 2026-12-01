@@ -68,7 +68,7 @@ composer check   # Pint, PHPStan and Pest
 composer api     # Check every endpoint is described, then write openapi.json
 ```
 
-`.github/workflows/ci.yml` runs both, checks `openapi.json` is committed and up to date, and generates the TypeScript client as a build artifact. To use the client in a frontend, see the [client project setup guide](https://fusion-stack.dev/guide/client-setup).
+`.github/workflows/tests.yml` runs both, checks `openapi.json` is committed and up to date, and generates the TypeScript client as a build artifact. To use the client in a frontend, see the [client project setup guide](https://fusion-stack.dev/guide/client-setup).
 
 ## Authentication
 

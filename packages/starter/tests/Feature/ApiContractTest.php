@@ -12,3 +12,11 @@ it('serves the OpenAPI document and the reference', function (): void {
     $this->getJson('/docs/openapi.json')->assertOk()->assertJsonPath('paths./v1/teams.get.summary', 'List teams');
     $this->get('/docs')->assertOk();
 });
+
+it('links to the reference from the root', function (): void {
+    $this->getJson('/')->assertOk()->assertExactJson([
+        'name' => config('app.name'),
+        'docs' => url('/docs'),
+        'openapi' => url('/docs/openapi.json'),
+    ]);
+});

@@ -17,6 +17,13 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// The root says where things are, for people and tools that open the bare URL. Change or remove it.
+Route::get('/', fn () => response()->json([
+    'name' => config('app.name'),
+    'docs' => Route::has('fusion-stack.docs.reference') ? route('fusion-stack.docs.reference') : null,
+    'openapi' => Route::has('fusion-stack.docs.openapi') ? route('fusion-stack.docs.openapi') : null,
+], options: JSON_UNESCAPED_SLASHES))->name('home');
+
 Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
     Route::post('tokens', [TokenController::class, 'store'])->name('tokens.store');
 
