@@ -11,7 +11,7 @@
   },
   "type": "module",
   "bin": {
-    "create-fusion-stack": "./dist/index.js"
+    "create-fusion-stack": "dist/index.js"
   },
   "files": [
     "dist"

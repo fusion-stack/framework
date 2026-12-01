@@ -96,6 +96,17 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+      # npm publish silently drops package.json fields it considers invalid, such as a bin entry
+      # npm 11 cannot normalise, which would ship a package without its command.
+      - name: Packages publish as written
+        run: |
+          for workspace in @fusion-stack/client @fusion-stack/nuxt @fusion-stack/create; do
+            npm publish --dry-run --workspace "$workspace" 2>&1 | tee /tmp/publish.log
+            if grep -q 'auto-corrected' /tmp/publish.log; then
+              echo "::error::npm would change $workspace's package.json when publishing. Run npm pkg fix in it."
+              exit 1
+            fi
+          done
 
   tutorial:
     name: Tutorial
