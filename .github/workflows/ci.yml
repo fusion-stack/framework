@@ -91,3 +91,22 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+
+  tutorial:
+    name: Tutorial
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, bcmath, pdo_sqlite
+          coverage: none
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Builds the "Build your first API" project from the docs' commands and code, against this
+      # commit's packages, and checks each output the pages show.
+      - run: bin/tutorial-test

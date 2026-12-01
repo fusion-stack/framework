@@ -10,6 +10,6 @@ hero:
       text: Get started
       link: /guide/getting-started
     - theme: alt
-      text: Set up a client project
-      link: /guide/client-setup
+      text: Build your first API
+      link: /tutorial/
 ---

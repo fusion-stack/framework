@@ -12,11 +12,21 @@ export default defineConfig({
     search: { provider: 'local' },
     nav: [
       { text: 'Getting started', link: '/guide/getting-started' },
+      { text: 'Tutorial', link: '/tutorial/' },
       { text: 'Guides', link: '/guide/starter-kit' },
       { text: 'Core concepts', link: '/concepts/versioning' },
       { text: 'Features', link: '/features/authentication' },
     ],
     sidebar: [
+      {
+        text: 'Build your first API',
+        items: [
+          { text: 'Introduction', link: '/tutorial/' },
+          { text: '1. Install the prerequisites', link: '/tutorial/1-prerequisites' },
+          { text: '2. Create the project', link: '/tutorial/2-create-the-project' },
+          { text: '3. Your first resource', link: '/tutorial/3-your-first-resource' },
+        ],
+      },
       {
         text: 'Guides',
         items: [
