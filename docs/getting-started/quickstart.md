@@ -1,6 +1,6 @@
-# Quickstart
+# Quickstart: Laravel (PHP)
 
-A running Fusion Stack API in five minutes, for readers who know Laravel. New to Laravel, or want the whole picture from an empty machine to a deployed app? Follow [Build your first API](../tutorial/) instead.
+A running Fusion Stack API in five minutes, for readers who know Laravel. Building with Laravel for Rust? Follow the [Rust quickstart](./laravel-rust) instead. New to Laravel, or want the whole picture from an empty machine to a deployed app? Follow [Build your first API](../tutorial/) instead.
 
 You need PHP 8.4+ with `mbstring`, `intl`, `bcmath` and `pdo_sqlite`, Composer 2 and Node 22+.
 

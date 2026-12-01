@@ -1,6 +1,6 @@
 # HTTP headers
 
-The headers a Fusion Stack API reads and sends. Each section links to the concept or feature behind it. The PHP and [Laravel for Rust](../guide/laravel-rust) packages send the same ones, apart from features the Rust package does not have yet; [`spec/README.md`](https://github.com/fusion-stack/framework/blob/main/spec/README.md) in the repository is the contract both implement.
+The headers a Fusion Stack API reads and sends. Each section links to the concept or feature behind it. The Laravel (PHP) and [Laravel for Rust](../getting-started/laravel-rust) packages send the same ones; [`spec/README.md`](https://github.com/fusion-stack/framework/blob/main/spec/README.md) in the repository is the contract both implement.
 
 ## Requests
 

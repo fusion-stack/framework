@@ -4,9 +4,11 @@ Webhooks tell other systems when something happens in your API, such as an order
 
 ## Events
 
-An event is a class with a type and the resource it is about:
+An event is a class with a type and the resource it is about. Rust has no event classes: an event is `webhooks::Event::new` with its type and the resource's document from `ApiQuery::document`.
 
-```php
+::: code-group
+
+```php [PHP]
 use FusionStack\Laravel\Webhooks\WebhookEvent;
 
 /** Sent when an order is cancelled. */
@@ -26,12 +28,37 @@ final class OrderCancelled extends WebhookEvent
 }
 ```
 
+```rust [Rust]
+use fusion_stack::webhooks::Event;
+
+/// Sent when an order is cancelled.
+async fn order_cancelled(request: &Request, order: i64) -> laravel::Result<Event> {
+    // Related resources to add to `included`.
+    let document = orders().document(request, order, &["customer"]).await?;
+    Ok(Event::new("order.cancelled", document))
+}
+```
+
+:::
+
 Dispatch it where the thing happens:
 
-```php
+::: code-group
+
+```php [PHP]
 $order->update(['status' => 'cancelled']);
 OrderCancelled::dispatch($order);
 ```
+
+```rust [Rust]
+db::table("orders")
+    .filter(col("id").eq(order.id))
+    .update(values! { status: "cancelled", updated_at: laravel::now().timestamp() })
+    .await?;
+order_cancelled(&request, order.id).await?.dispatch().await?;
+```
+
+:::
 
 Each endpoint subscribed to `order.cancelled` gets a JSON:API document of the resource, wrapped in the event:
 
@@ -73,22 +100,39 @@ The payload is built once, when the event is dispatched, in the latest version's
 
 ### Who gets an event
 
-By default an event goes to every endpoint that subscribes to it. When endpoints belong to your customers, such as teams, return the owner from `owner()` so each team only gets its own events:
+By default an event goes to every endpoint that subscribes to it. When endpoints belong to your customers, such as teams, return the owner from `owner()` so each team only gets its own events. In Rust, name the owner's type and ID with `Event::owner`:
 
-```php
+::: code-group
+
+```php [PHP]
 public function owner(): ?Model
 {
     return $this->order->team;
 }
 ```
 
+```rust [Rust]
+// The owner type and ID its endpoints are stored with.
+Event::new("order.cancelled", document).owner("teams", order.team_id)
+```
+
+:::
+
 ## Endpoints
 
 Register an endpoint from the command line:
 
-```sh
+::: code-group
+
+```sh [PHP]
 php artisan api:webhook:create https://example.com/hooks --event="order.*" --description="Fulfilment"
 ```
+
+```sh [Rust]
+laravel api:webhook:create https://example.com/hooks --event "order.*" --description "Fulfilment"
+```
+
+:::
 
 ```text
    INFO  Registered webhook endpoint 1. Use this secret to verify its signatures:
@@ -97,9 +141,11 @@ whsec_…
   Events ........................................................... order.*
 ```
 
-Or in code, such as from a settings page:
+Or in code, such as from a settings page. Rust's `webhooks::register` takes no owner, so set the owner columns on the new endpoint yourself:
 
-```php
+::: code-group
+
+```php [PHP]
 $endpoint = WebhookEndpoint::register('https://example.com/hooks', ['order.*'], attributes: [
     'owner_id' => $team->id,
     'owner_type' => Team::class,
@@ -109,12 +155,28 @@ $endpoint->secret;          // show it once, to the receiver
 $endpoint->rotateSecret();  // after a leak; the receiver must switch to the new one
 ```
 
+```rust [Rust]
+use fusion_stack::webhooks;
+
+// Pinned to the latest version; the third argument names another.
+let endpoint = webhooks::register("https://example.com/hooks", &["order.*"], None, None).await?;
+db::table("webhook_endpoints")
+    .filter(col("id").eq(endpoint))
+    .update(values! { owner_id: team.id, owner_type: "teams" })
+    .await?;
+
+webhooks::secret(endpoint).await?;         // show it once, to the receiver
+webhooks::rotate_secret(endpoint).await?;  // after a leak; the receiver must switch to the new one
+```
+
+:::
+
 - `--event` takes patterns: `order.*`, or `*` for everything, which is the default.
 - When versioning is on, an endpoint is pinned to the latest version, or the one `--pin` gives.
 
 ## Delivery and retries
 
-Deliveries are queued on `webhooks.connection` and `webhooks.queue`, so run a worker: `php artisan queue:work`. Each one is a `POST` with these headers:
+Deliveries are queued on `webhooks.connection` and `webhooks.queue` (`Config::webhook_queue` in Rust), so run a worker: `php artisan queue:work`, or `laravel queue:work` in Rust. Each one is a `POST` with these headers:
 
 ```http
 Content-Type: application/json
@@ -123,9 +185,9 @@ Webhook-Signature: t=1796115912,v1=5f2c…
 User-Agent: Fusion Stack Webhooks
 ```
 
-A `2xx` response within `webhooks.timeout` seconds (10) counts as delivered. Anything else is retried after each delay in `webhooks.backoff`; the default makes 8 attempts over about 23 hours. Each attempt is recorded in `webhook_deliveries`, with its status, response code, time taken and error, for debugging.
+A `2xx` response within `webhooks.timeout` seconds (10) counts as delivered. Anything else is retried after each delay in `webhooks.backoff` (Rust sets both, and `disable_after`, with `Config::webhook_delivery`); the default makes 8 attempts over about 23 hours. Each attempt is recorded in `webhook_deliveries`, with its status, response code, time taken and error, for debugging.
 
-After `webhooks.disable_after` deliveries in a row fail (5), the endpoint is disabled and `WebhookEndpointDisabled` is dispatched, so you can tell its owner. `$endpoint->enable()` turns it back on.
+After `webhooks.disable_after` deliveries in a row fail (5), the endpoint is disabled and `WebhookEndpointDisabled` is dispatched, so you can tell its owner. Rust has no such event: it only marks the endpoint inactive, with `disabled_at` set. `$endpoint->enable()`, or `webhooks::enable(endpoint)` in Rust, turns it back on.
 
 The `sync` queue cannot delay jobs, so with it each delivery is tried only once.
 
@@ -143,6 +205,21 @@ if (! Signer::verify($request->getContent(), $request->header('Webhook-Signature
 }
 ```
 
+```rust [Rust]
+use fusion_stack::webhooks::Signer;
+
+request.load_input().await?;
+let body = request
+    .content()
+    .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+    .unwrap_or_default();
+let now = laravel::now().timestamp().as_second();
+// 300: how many seconds old a signature may be.
+if !Signer::verify(&body, request.header(Signer::HEADER), &secret, 300, now) {
+    return Ok(Response::new(StatusCode::BAD_REQUEST));
+}
+```
+
 ```ts [TypeScript]
 import { verifyWebhook } from '@fusion-stack/client';
 
@@ -151,4 +228,4 @@ const valid = await verifyWebhook(await request.text(), request.headers.get('Web
 
 :::
 
-Both reject signatures more than five minutes old, so a captured request cannot be replayed later. A retry can deliver an event twice, so use `Webhook-Id` to skip events you have already handled.
+All three reject signatures more than five minutes old, so a captured request cannot be replayed later. A retry can deliver an event twice, so use `Webhook-Id` to skip events you have already handled.

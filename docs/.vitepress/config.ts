@@ -2,7 +2,7 @@ import { defineConfig } from 'vitepress'
 
 export default defineConfig({
   title: 'Fusion Stack',
-  description: 'Ship APIs you never have to break: date-based versioning, JSON:API, idempotency, HTTP caching and a typed TypeScript client for Laravel.',
+  description: 'Ship APIs you never have to break: date-based versioning, JSON:API, idempotency, HTTP caching and a typed TypeScript client, for Laravel and Laravel for Rust.',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#f4511e' }],
@@ -37,7 +37,6 @@ export default defineConfig({
             { text: 'Starter kit', link: '/guide/starter-kit' },
             { text: 'Client project setup', link: '/guide/client-setup' },
             { text: 'MCP server', link: '/guide/mcp' },
-            { text: 'Laravel for Rust', link: '/guide/laravel-rust' },
           ],
         },
       ],
@@ -45,7 +44,7 @@ export default defineConfig({
       '/glossary': concepts(),
       '/reference/': [
         {
-          text: 'Reference',
+          text: 'Laravel (PHP)',
           items: [
             { text: 'Overview', link: '/reference/' },
             { text: 'Requests and responses', link: '/reference/requests-and-responses' },
@@ -105,10 +104,17 @@ function concepts() {
 function gettingStarted() {
   return [
     {
-      text: 'Getting started',
+      text: 'Laravel (PHP)',
       items: [
         { text: 'Quickstart', link: '/getting-started/quickstart' },
         { text: 'Add to an existing app', link: '/getting-started/existing-app' },
+      ],
+    },
+    {
+      text: 'Laravel for Rust',
+      items: [
+        { text: 'Quickstart', link: '/getting-started/laravel-rust' },
+        { text: 'Rust reference', link: '/reference/rust/' },
       ],
     },
     {

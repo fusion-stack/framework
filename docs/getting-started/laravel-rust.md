@@ -1,50 +1,62 @@
-# Laravel for Rust
+# Quickstart: Laravel for Rust
 
-[`fusion-stack-laravel-rust`](https://crates.io/crates/fusion-stack-laravel-rust) brings Fusion Stack to [Laravel for Rust](https://laravel.com/rust/docs). It sends exactly what the PHP package sends: the same error documents, headers and version handling. `@fusion-stack/client`, `@fusion-stack/nuxt` and everything else that talks HTTP work unchanged against either backend.
+Fusion Stack runs on [Laravel for Rust](https://laravel.com/rust/docs) as well as on Laravel. The crate, [`fusion-stack-laravel-rust`](https://crates.io/crates/fusion-stack-laravel-rust), sends exactly what the PHP package sends: the same error documents, headers, versions, queries and OpenAPI document. `@fusion-stack/client`, `@fusion-stack/nuxt` and everything else that talks HTTP work unchanged against either backend, and both packages pass the same HTTP conformance cases on every change.
 
-Both packages are checked against the same HTTP conformance cases on every change, so they cannot drift apart.
+You need Rust 1.99 or newer and a Laravel for Rust app (`laravel-rust` 0.1.2 or a later 0.1 release). To create one, follow the framework's [installation guide](https://laravel.com/rust/docs/installation).
+
+## Install the crate
 
 ```sh
-cargo add fusion-stack-laravel-rust
+cargo add fusion-stack-laravel-rust --features database
 ```
 
-The library is named `fusion_stack`. It needs Rust 1.99 or newer and `laravel-rust` 0.1.2 or a later 0.1 release.
+The library is named `fusion_stack`. The `database` feature adds queries, API keys, version usage, webhooks and their migrations and commands; leave it out for errors, request IDs, versioning and caching only.
 
 ## What it covers
 
-| Feature | PHP | Rust |
+Everything the PHP package does, except the [MCP server](../guide/mcp) and the [starter kit](../guide/starter-kit), which are PHP only.
+
+| Feature | Laravel (PHP) | Laravel for Rust |
 | --- | --- | --- |
-| [Error format](../reference/errors) and error codes | ✓ | ✓ |
+| [Error format](../reference/errors) and error codes | ✓ | [✓](../reference/rust/errors) |
 | [Request IDs](../reference/http#every-response) | ✓ | ✓ |
-| [Date-based versioning](../concepts/versioning) and [version changes](../reference/version-changes) | ✓ | ✓ |
-| Deprecation, sunsets and brownouts | ✓ | ✓ |
-| [JSON:API queries](../reference/queries): include, fields, filter, sort, page | ✓ | ✓ |
+| [Date-based versioning](../concepts/versioning), deprecation, sunsets and brownouts | ✓ | [✓](../reference/rust/version-changes) |
+| [JSON:API queries](../reference/queries): include, fields, filter, sort, page | ✓ | [✓](../reference/rust/queries) |
 | [Idempotency](../concepts/idempotency) | ✓ | ✓ |
-| [Caching](../concepts/caching) and the response cache | ✓ | ✓ |
-| [API keys and scopes](../concepts/authentication) | ✓ | ✓ |
-| [Rate limit](../concepts/rate-limiting) tiers and headers | ✓ | ✓ |
+| [Caching](../concepts/caching) and the response cache | ✓ | [✓](../reference/rust/middleware#cacheresponse) |
+| [API keys and scopes](../concepts/authentication) | ✓ | [✓](../reference/rust/middleware#requiresscope) |
+| [Rate limit](../concepts/rate-limiting) tiers and headers | ✓ | [✓](../reference/rust/configuration#rate-limit) |
 | [Webhooks](../concepts/webhooks) | ✓ | ✓ |
-| [OpenAPI and the API reference](../concepts/api-reference) | ✓ | ✓ |
-| [Console commands](../reference/commands) and [testing helpers](../reference/testing) | ✓ | ✓ |
+| [OpenAPI and the API reference](../concepts/api-reference) | ✓ | [✓](../reference/rust/middleware#endpoint) |
+| Console commands | [✓](../reference/commands) | [✓](../reference/rust/commands) |
+| Testing helpers | [✓](../reference/testing) | [✓](../reference/rust/testing) |
 
-Queries, API keys, version usage, webhooks and the database-backed commands need the crate's `database` feature. The [Laravel for Rust reference](../reference/rust/) covers every part of the crate.
+## Set up the API
 
-## Setup
-
-`FusionStack` is both a service provider and middleware. The provider renders every error as a JSON:API error document; the middleware adds request IDs and versioning to the routes it wraps.
+`FusionStack` is both a service provider and middleware. The provider renders every error as a JSON:API error document and registers the migrations and `api:` commands; the middleware adds request IDs, authentication, rate limits, versioning, idempotency and HTTP caching to the routes it wraps. A `Resource` says how a table is rendered, and an `ApiQuery` what clients may ask for:
 
 ```rust
-use std::sync::Arc;
-
-use fusion_stack::versioning::Versions;
+use fusion_stack::query::ApiQuery;
+use fusion_stack::resources::{Kind, Resource};
 use fusion_stack::{Config, FusionStack};
 use laravel::prelude::*;
 
+fn customers() -> ApiQuery {
+    ApiQuery::new("customers")
+        .filter("email", ["eq"])
+        .sorts(["full_name", "created_at"])
+}
+
+async fn index(request: Request) -> laravel::Result<Response> {
+    customers().paginate(&request).await
+}
+
 let api = FusionStack::new(
-    Config::new().versions(
-        Versions::new("2026-11-30")
-            .version("2026-06-01", vec![])
-            .version("2026-11-30", vec![Arc::new(RenameCustomerNameToFullName)]),
+    Config::new().resource(
+        Resource::new("customers", "customers")
+            .attribute("full_name", Kind::String)
+            .attribute("email", Kind::String)
+            .attribute("created_at", Kind::Timestamp),
     ),
 );
 
@@ -59,19 +71,38 @@ Application::configure()
         let api = api.clone();
         routing.api(move |route| {
             route.prefix("/v1").middleware(api).group(|route| {
-                route.get("/customers/{customer}", customers::show);
+                route.get("/customers", index);
             });
         });
     });
 ```
 
-`Config` mirrors `config/api.php`:
+## Make a request
+
+Run the migrations, create an API key and ask for the customers. Laravel for Rust serves API routes under `/api`; call `routing.api_prefix("")` to serve them at `/v1` as the PHP starter kit does.
+
+```sh
+laravel migrate
+laravel api:key:create "Local"
+export KEY=fs_live_…
+laravel serve
+curl "localhost:8000/api/v1/customers?sort=-created_at" -H "Authorization: Bearer $KEY"
+```
+
+The response is the same JSON:API document, with the same `links`, `meta.page` and headers, that the PHP package sends for the same data. `/v1/customers?sort=colour` is a `400 invalid_sort`, worded as in PHP.
+
+The [Laravel for Rust reference](../reference/rust/) covers every part of the crate. The rest of this page goes further into configuration, errors and versioning.
+
+## Configuration
+
+`Config` mirrors `config/api.php`, one builder method per key; the [configuration reference](../reference/rust/configuration) lists them all. For example:
 
 | Method | PHP config key | Default |
 | --- | --- | --- |
 | `request_ids(bool)` | `api.request_id.enabled` | `true` |
 | `error_paths([...])` | `api.errors.paths` | `["*"]`: every path |
 | `versions(Versions)` | `api.versions` | Versioning off |
+| `rate_limit_tier(name, Tier)` | `api.rate_limit.tiers` | `guest` 60, `default` 300 a minute |
 
 `Versions` has the same settings as `api.versions`: `default_version`, `version` (one per release, with its changes), `retired`, `keep`, `deprecated`, `changelog_url` and `upgrade_guide_url`.
 
