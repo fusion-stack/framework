@@ -3,6 +3,7 @@
 use fusion_stack::errors::{ApiError, ErrorCode};
 use fusion_stack::query::{ApiQuery, Pagination};
 use fusion_stack::response_cache;
+use fusion_stack::webhooks::{self, Signer};
 use laravel::db::{self, col, values};
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
@@ -322,6 +323,12 @@ pub async fn orders_store(request: Request) -> laravel::Result<Response> {
         )
         .await?;
     response_cache::flush(["orders".to_owned(), format!("orders:{id}")]).await?;
+    webhooks::Event::new(
+        "order.created",
+        orders().document(&request, id, &["customer"]).await?,
+    )
+    .dispatch()
+    .await?;
     Ok(created(orders().find(&request, id).await?))
 }
 
@@ -342,6 +349,12 @@ pub async fn orders_cancel(request: Request) -> laravel::Result<Response> {
         .update(values! { status: "cancelled", updated_at: laravel::now().timestamp() })
         .await?;
     response_cache::flush(["orders".to_owned(), format!("orders:{}", order.id)]).await?;
+    webhooks::Event::new(
+        "order.cancelled",
+        orders().document(&request, order.id, &["customer"]).await?,
+    )
+    .dispatch()
+    .await?;
     orders().find(&request, order.id).await
 }
 
@@ -415,4 +428,122 @@ pub async fn legacy_order_invoice(request: Request) -> laravel::Result<Response>
         "served_by": "legacy controller",
     })))
     .with_header("content-type", "application/json"))
+}
+
+/// A webhook receiver, as an app consuming this API would write one: it checks the signature with
+/// the endpoint's secret and keeps the last 20 events it accepted.
+pub async fn webhook_receiver(mut request: Request) -> laravel::Result<Response> {
+    let endpoint = param(&request, "endpoint")
+        .parse::<i64>()
+        .unwrap_or_default();
+    let secret = webhooks::secret(endpoint).await?;
+    request.load_input().await?;
+    let body = request
+        .content()
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .unwrap_or_default();
+    let now = laravel::now().timestamp().as_second();
+    if !Signer::verify(&body, request.header(Signer::HEADER), &secret, 300, now) {
+        return Ok(Response::new((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "message": "Invalid signature." })),
+        )));
+    }
+    let mut received: Vec<Value> = laravel::cache::get("playground.webhooks")
+        .await?
+        .unwrap_or_default();
+    received.insert(
+        0,
+        json!({
+            "endpoint": endpoint,
+            "webhook_id": request.header("webhook-id"),
+            "body": serde_json::from_str::<Value>(&body).unwrap_or(Value::Null),
+        }),
+    );
+    received.truncate(20);
+    laravel::cache::put("playground.webhooks", received, 3650.days()).await?;
+    Ok(Response::new(StatusCode::NO_CONTENT))
+}
+
+/// The webhook endpoints, their latest deliveries, and what the receiver accepted.
+pub async fn webhooks_overview() -> laravel::Result<Json<Value>> {
+    let endpoints: Vec<WebhookEndpoint> = db::table("webhook_endpoints")
+        .select([
+            "id",
+            "url",
+            "description",
+            "events",
+            "version",
+            "active",
+            "consecutive_failures",
+        ])
+        .order_by("id")
+        .get()
+        .await?;
+    let deliveries: Vec<WebhookDelivery> = db::table("webhook_deliveries")
+        .select([
+            "id",
+            "event_id",
+            "event_type",
+            "webhook_endpoint_id",
+            "status",
+            "attempts",
+            "response_status",
+            "duration_ms",
+            "error",
+        ])
+        .order_by(col("id").desc())
+        .limit(10)
+        .get()
+        .await?;
+    let received: Vec<Value> = laravel::cache::get("playground.webhooks")
+        .await?
+        .unwrap_or_default();
+    Ok(Json(json!({
+        "endpoints": endpoints.into_iter().map(|endpoint| json!({
+            "id": endpoint.id,
+            "url": endpoint.url,
+            "description": endpoint.description,
+            "events": serde_json::from_str::<Value>(&endpoint.events).unwrap_or(Value::Null),
+            "version": endpoint.version,
+            "active": endpoint.active != 0,
+            "consecutive_failures": endpoint.consecutive_failures,
+        })).collect::<Vec<_>>(),
+        "deliveries": deliveries.into_iter().map(|delivery| json!({
+            "id": delivery.id,
+            "event_id": delivery.event_id,
+            "event_type": delivery.event_type,
+            "webhook_endpoint_id": delivery.webhook_endpoint_id,
+            "status": delivery.status,
+            "attempts": delivery.attempts,
+            "response_status": delivery.response_status,
+            "duration_ms": delivery.duration_ms,
+            "error": delivery.error,
+        })).collect::<Vec<_>>(),
+        "received": received,
+    })))
+}
+
+#[derive(db::FromRow)]
+pub struct WebhookEndpoint {
+    pub id: i64,
+    pub url: String,
+    pub description: Option<String>,
+    pub events: String,
+    pub version: Option<String>,
+    pub active: i64,
+    pub consecutive_failures: i64,
+}
+
+#[derive(db::FromRow)]
+pub struct WebhookDelivery {
+    pub id: i64,
+    pub event_id: String,
+    pub event_type: String,
+    pub webhook_endpoint_id: i64,
+    pub status: String,
+    pub attempts: i64,
+    pub response_status: Option<i64>,
+    pub duration_ms: Option<i64>,
+    pub error: Option<String>,
 }

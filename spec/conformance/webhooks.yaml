@@ -1,0 +1,70 @@
+# Webhooks: the playground has two endpoints on its own receiver, which checks each signature and
+# lists what it accepted at GET /webhooks, newest first. Endpoint 1 takes order.* in
+# 2026-11-30.atlas, and endpoint 2 order.cancelled in 2026-06-01. The playground's queue is sync,
+# so deliveries have arrived by the time the request that sent them returns.
+
+- name: creating an order sends a signed order.created
+  steps:
+    - request:
+        method: POST
+        path: /v1/orders
+        headers: { Api-Version: 2026-11-30.atlas }
+        json:
+          data:
+            type: orders
+            attributes: { total_cents: 4200, currency: usd }
+            relationships: { customer: { data: { type: customers, id: '4' } } }
+      response: { status: 201 }
+      capture: { id: 'json:data.id' }
+    - request: { method: GET, path: /webhooks }
+      response:
+        status: 200
+        json:
+          received:
+            $first:
+              - endpoint: 1
+                webhook_id: '/^evt_[0-9a-z]{26}$/'
+                body:
+                  id: '/^evt_[0-9a-z]{26}$/'
+                  type: order.created
+                  created_at: '/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$/'
+                  api_version: 2026-11-30.atlas
+                  data: { id: '{{id}}', type: orders, attributes: { status: pending, total_cents: 4200, currency: USD }, relationships: { customer: { data: { id: '4', type: customers } } } }
+                  included: [{ id: '4', type: customers, attributes: { full_name: '/./', name: $absent } }]
+          deliveries:
+            $first:
+              - { event_type: order.created, webhook_endpoint_id: 1, status: delivered, attempts: 1, response_status: 204 }
+
+- name: each endpoint gets the event in its own version
+  steps:
+    - request:
+        method: POST
+        path: /v1/orders
+        headers: { Api-Version: 2026-11-30.atlas }
+        json:
+          data:
+            type: orders
+            attributes: { total_cents: 1500, currency: gbp }
+            relationships: { customer: { data: { type: customers, id: '3' } } }
+      response: { status: 201 }
+      capture: { id: 'json:data.id' }
+    - request: { method: POST, path: '/v1/orders/{{id}}/cancel', headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_write } }
+      response: { status: 200, json: { data: { attributes: { status: cancelled } } } }
+    - request: { method: GET, path: /webhooks }
+      response:
+        status: 200
+        json:
+          received:
+            $first:
+              - endpoint: 2
+                body:
+                  type: order.cancelled
+                  api_version: '2026-06-01'
+                  data: { id: '{{id}}', attributes: { status: cancelled } }
+                  included: [{ id: '3', attributes: { name: '/./', full_name: $absent } }]
+              - endpoint: 1
+                body:
+                  type: order.cancelled
+                  api_version: 2026-11-30.atlas
+                  data: { id: '{{id}}', attributes: { status: cancelled } }
+                  included: [{ id: '3', attributes: { full_name: '/./', name: $absent } }]

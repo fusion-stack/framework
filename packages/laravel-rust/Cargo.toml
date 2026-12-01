@@ -21,6 +21,7 @@ database = ["laravel/database"]
 
 [dependencies]
 base64 = "0.22"
+hmac = "0.13"
 laravel = { package = "laravel-rust", version = "~0.1.2", default-features = false }
 regex = "1"
 serde = { version = "1", features = ["derive"] }

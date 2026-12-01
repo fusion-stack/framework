@@ -12,7 +12,7 @@
 //   strings written as /regex/ match the value (numbers are matched as strings), and $absent
 //   requires the key to be missing.
 // - an expected `{ $each: X }` matches a list whose every item matches X, and `$length` alongside
-//   it requires that many items.
+//   it requires that many items; `{ $first: [X, Y] }` matches a list whose first items match X and Y.
 // Every error in an `errors` body must also repeat the X-Request-Id header in meta.request_id,
 // except in an idempotent replay, which repeats the first response's body as it was.
 //
@@ -59,6 +59,12 @@ export function mismatches(expected: unknown, actual: unknown, path = '$'): stri
     const { $each, $length } = expected as { $each: unknown; $length?: number }
     const length = $length === undefined || actual.length === $length ? [] : [`${path}: expected ${$length} items, got ${actual.length}`]
     return [...length, ...actual.flatMap((item, index) => mismatches($each, item, `${path}[${index}]`))]
+  }
+  if (expected !== null && typeof expected === 'object' && '$first' in expected) {
+    if (!Array.isArray(actual)) return [`${path}: expected a list, got ${JSON.stringify(actual)}`]
+    const { $first } = expected as { $first: unknown[] }
+    if (actual.length < $first.length) return [`${path}: expected at least ${$first.length} items, got ${actual.length}`]
+    return $first.flatMap((item, index) => mismatches(item, actual[index], `${path}[${index}]`))
   }
   if (Array.isArray(expected)) {
     if (!Array.isArray(actual)) return [`${path}: expected a list, got ${JSON.stringify(actual)}`]

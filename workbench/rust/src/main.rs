@@ -112,6 +112,10 @@ fn main() -> ExitCode {
                     )))
                 });
             });
+            routing.api(|route| {
+                route.post("/webhooks/receiver/{endpoint}", api::webhook_receiver);
+                route.get("/webhooks", api::webhooks_overview);
+            });
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {
                     route

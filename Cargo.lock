@@ -877,6 +877,7 @@ name = "fusion-stack-laravel-rust"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "hmac",
  "laravel-rust",
  "regex",
  "serde",

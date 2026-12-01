@@ -16,7 +16,7 @@ services:
     # Rebuilds its SQLite database with the same seed data on every start.
     command: >-
       PATH="$HOME/.cargo/bin:$PATH" cargo build -p fusion-stack-playground &&
-      export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=local APP_DEBUG=false
+      export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=local APP_DEBUG=false QUEUE_CONNECTION=sync
       DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc" APP_URL="$PUBLIC_URL" &&
       target/debug/fusion-stack-playground migrate:fresh --seed --force &&
       target/debug/fusion-stack-playground serve --host 0.0.0.0 --port "$PORT"

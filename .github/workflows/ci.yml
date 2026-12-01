@@ -175,7 +175,7 @@ jobs:
       - name: Serve the playground
         run: |
           cargo build -p fusion-stack-playground
-          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false QUEUE_CONNECTION=sync
           export DB_CONNECTION=sqlite DATABASE_URL="sqlite://$PWD/target/playground.sqlite?mode=rwc"
           target/debug/fusion-stack-playground migrate:fresh --seed --force
           target/debug/fusion-stack-playground serve --port 8010 > /tmp/playground.log 2>&1 &

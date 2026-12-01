@@ -44,8 +44,9 @@ mod time;
 #[cfg(feature = "database")]
 pub mod usage;
 pub mod versioning;
+pub mod webhooks;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use laravel::axum::body::{Body, to_bytes};
 use laravel::axum::http::{HeaderName, HeaderValue};
@@ -79,6 +80,8 @@ pub struct Config {
     pub(crate) client_resolver: Option<auth::ClientResolver>,
     pub(crate) rate_limit: RateLimitConfig,
     pub(crate) track_usage: bool,
+    #[cfg(feature = "database")]
+    pub(crate) webhooks: webhooks::Settings,
 }
 
 /// `api.rate_limit` in the PHP package.
@@ -137,6 +140,8 @@ impl Default for Config {
             auth: true,
             client_resolver: None,
             track_usage: true,
+            #[cfg(feature = "database")]
+            webhooks: webhooks::Settings::default(),
             rate_limit: RateLimitConfig {
                 enabled: true,
                 tiers: vec![
@@ -271,6 +276,34 @@ impl Config {
         self
     }
 
+    /// How webhook deliveries are sent: the request timeout in seconds (`api.webhooks.timeout`,
+    /// 10), the delays in seconds before each retry (`api.webhooks.backoff`, a minute up to 12
+    /// hours), and after how many failed deliveries in a row an endpoint is disabled
+    /// (`api.webhooks.disable_after`, 5; `None` never disables it).
+    #[cfg(feature = "database")]
+    #[must_use]
+    pub fn webhook_delivery(
+        mut self,
+        timeout: u64,
+        backoff: Vec<u64>,
+        disable_after: Option<i64>,
+    ) -> Self {
+        self.webhooks.timeout = timeout;
+        self.webhooks.backoff = backoff;
+        self.webhooks.disable_after = disable_after;
+        self
+    }
+
+    /// The queue connection and queue webhook deliveries go to (`api.webhooks.connection` and
+    /// `api.webhooks.queue`), or `None` for the defaults.
+    #[cfg(feature = "database")]
+    #[must_use]
+    pub fn webhook_queue(mut self, connection: Option<&str>, queue: Option<&str>) -> Self {
+        self.webhooks.connection = connection.map(str::to_owned);
+        self.webhooks.queue = queue.map(str::to_owned);
+        self
+    }
+
     /// Whether requests are rate limited (`api.rate_limit.enabled`, on).
     #[must_use]
     pub const fn rate_limit(mut self, enabled: bool) -> Self {
@@ -381,8 +414,12 @@ impl FusionStack {
     }
 }
 
+/// The registered Fusion Stack, for work outside a request, such as webhook deliveries.
+static STATE: OnceLock<Arc<State>> = OnceLock::new();
+
 impl ServiceProvider for FusionStack {
     fn register(&self, app: &mut Registrar) {
+        let _ = STATE.set(Arc::clone(&self.0));
         let state = Arc::clone(&self.0);
         app.errors().respond(move |response, error, request| {
             errors::render(&state, response, error, request)

@@ -245,6 +245,45 @@ impl ApiQuery {
     }
 }
 
+impl ApiQuery {
+    /// One record as the latest version's JSON:API document, with the given relationships in
+    /// `included`, whatever the request asked for: the document a webhook event carries, as a PHP
+    /// `WebhookEvent`'s resource and `$include` make it. `request` only lends the configuration.
+    ///
+    /// # Errors
+    ///
+    /// A 404 `not_found` when there is no such record, or a database error.
+    pub async fn document(
+        &self,
+        request: &Request,
+        id: impl ToString,
+        includes: &[&str],
+    ) -> laravel::Result<Value> {
+        let mut context = request.extension::<Context>().cloned().ok_or_else(|| {
+            laravel::Error::msg("ApiQuery needs the FusionStack middleware on the route.")
+        })?;
+        context.version = None;
+        let uri = if includes.is_empty() {
+            "/".to_owned()
+        } else {
+            format!("/?include={}", query_string::encode(&includes.join(",")))
+        };
+        let mut http = laravel::axum::http::Request::new(laravel::axum::body::Body::empty());
+        *http.uri_mut() = uri
+            .parse()
+            .map_err(|error: laravel::axum::http::uri::InvalidUri| {
+                laravel::Error::msg(error.to_string())
+            })?;
+        let mut latest = Request::from_http(http);
+        latest.extensions_mut().insert(context);
+        let response = self.find(&latest, id).await?.into_http();
+        let bytes = laravel::axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        serde_json::from_slice(&bytes).map_err(|error| laravel::Error::msg(error.to_string()))
+    }
+}
+
 pub(crate) fn json_api(document: Value) -> Response {
     let body = serde_json::to_vec(&document).unwrap_or_default();
     let mut http = laravel::axum::http::Response::new(laravel::axum::body::Body::from(body));

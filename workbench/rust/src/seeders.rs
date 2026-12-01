@@ -3,6 +3,7 @@
 //! instead of random ones.
 
 use fusion_stack::auth::api_keys;
+use fusion_stack::webhooks;
 use laravel::db::{self, seeder, values};
 
 const CUSTOMERS: [(&str, &str); 5] = [
@@ -92,6 +93,27 @@ pub async fn database() -> laravel::Result<()> {
         )
         .await?;
     }
+
+    // Endpoints on the playground's own receiver (/webhooks/receiver/{endpoint}), which checks
+    // signatures. The queue is sync, so creating or cancelling an order delivers straight away.
+    let base = format!(
+        "http://127.0.0.1:{}",
+        std::env::var("PORT").unwrap_or_else(|_| "8010".to_owned())
+    );
+    webhooks::register(
+        &format!("{base}/webhooks/receiver/1"),
+        &["order.*"],
+        Some("2026-11-30.atlas"),
+        Some("Latest version, every order event"),
+    )
+    .await?;
+    webhooks::register(
+        &format!("{base}/webhooks/receiver/2"),
+        &["order.cancelled"],
+        Some("2026-06-01"),
+        Some("Pinned to 2026-06-01, cancellations only"),
+    )
+    .await?;
     Ok(())
 }
 
