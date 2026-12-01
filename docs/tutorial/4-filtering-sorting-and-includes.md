@@ -180,4 +180,4 @@ composer check
 Tests: … passed (… assertions)
 ```
 
-Next: authentication and scopes, which is being written.
+Next: [authentication and scopes](./5-authentication-and-scopes).

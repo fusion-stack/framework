@@ -210,12 +210,12 @@ async function runPage(file) {
 /** Runs a block in bash in the reader's terminal, and keeps its cd and export. */
 function run(block, where) {
   console.log(`$ ${block}`);
-  // php artisan serve's OPcache rechecks a changed file only every 2 seconds
-  // (opcache.revalidate_freq), so a request straight after a write would run the old code.
-  // Readers are never that quick.
+  // php artisan serve's OPcache rechecks a file it compiled only when a request's second is
+  // more than 2 seconds (opcache.revalidate_freq) after the compile's, so a request less than 3
+  // seconds after a write can run the old code. Readers are never that quick.
   const sinceWrite = Date.now() - lastWrite;
-  if (sinceWrite < 2100) {
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2100 - sinceWrite);
+  if (sinceWrite < 3100) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3100 - sinceWrite);
   }
   const command = lastKey ? block.replaceAll('fs_live_…', lastKey) : block;
   const state = join(work, '.terminal');
