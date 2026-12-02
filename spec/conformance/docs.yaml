@@ -8,6 +8,14 @@
     headers: { Content-Type: /^text\/html/ }
     json: '/"url":"[^"]*\/docs\/openapi.json\?version=2026-11-30.atlas","default":true/'
 
+# The page runs the renderer's script, so it names one version of it and that file's hash, which
+# the browser checks. Both playgrounds use Scalar.
+- name: the reference loads its script at a fixed version, checked against its hash
+  request: { method: GET, path: /docs }
+  response:
+    status: 200
+    json: '/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@scalar\/api-reference@1\.86\.1\/dist\/browser\/standalone\.js" integrity="sha384-v1p\/\+OBXCeOjkLrNN8uhg7ZOlv9i0cnHZzvLyo2n6tk\/P\+xsqdL3Lqj89PT3V1Ly" crossorigin="anonymous"><\/script>/'
+
 - name: the reference's document is the latest version by default, linking to the changelog
   request: { method: GET, path: /docs/openapi.json }
   response:

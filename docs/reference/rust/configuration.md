@@ -98,11 +98,13 @@ A resolver gets the request's headers and returns an `ApiClient`, or `None` to f
 | --- | --- | --- |
 | `path(path)` | `api.docs.path` | `docs` |
 | `renderer(Renderer::Scalar or Redoc)` | `api.docs.renderer` | Scalar |
-| `scalar_url(url)`, `scalar_config(map)` | `api.docs.scalar.*` | jsDelivr, none |
-| `redoc_url(url)` | `api.docs.redoc.url` | Redoc's CDN |
+| `scalar_url(url)`, `scalar_integrity(hash)`, `scalar_config(map)` | `api.docs.scalar.*` | Scalar 1.86.1 on jsDelivr, its hash, none |
+| `redoc_url(url)`, `redoc_integrity(hash)` | `api.docs.redoc.*` | Redoc 2.5.4 on Redoc's CDN, its hash |
 | `lint_fails(bool)` | `api.docs.lint` = `fail` | `false` (warn) |
 
 Wrap the `routes` call in a group to add middleware, as `api.docs.middleware` does.
+
+`scalar_url` and `redoc_url` load the script you name unchecked: the default hash fits only the default file. Call `scalar_integrity` or `redoc_integrity` after them with the hash of your file.
 
 ## `webhooks`
 

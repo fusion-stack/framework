@@ -11,6 +11,16 @@ use crate::{State, time};
 
 const SCALAR_CSS: &str = include_str!("../resources/docs/scalar.css");
 
+// Each renderer's script at a fixed version, with the hash of that file, as the PHP package's
+// `api.docs` has them. The page runs whatever these URLs serve, so the browser checks the hash.
+const SCALAR_URL: &str =
+    "https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.86.1/dist/browser/standalone.js";
+const SCALAR_INTEGRITY: &str =
+    "sha384-v1p/+OBXCeOjkLrNN8uhg7ZOlv9i0cnHZzvLyo2n6tk/P+xsqdL3Lqj89PT3V1Ly";
+const REDOC_URL: &str = "https://cdn.redoc.ly/redoc/v2.5.4/bundles/redoc.standalone.js";
+const REDOC_INTEGRITY: &str =
+    "sha384-w447zOpYfw/1Tv/5AK9NfHTlQIqE3RVR6KY62jCyy9zNDgO64cMwGGP1Fj0zJVf5";
+
 /// Which page renders the reference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Renderer {
@@ -26,8 +36,10 @@ pub struct Docs {
     pub(crate) path: String,
     renderer: Renderer,
     scalar_url: String,
+    scalar_integrity: Option<String>,
     scalar_config: Map<String, Value>,
     redoc_url: String,
+    redoc_integrity: Option<String>,
     pub(crate) lint_fails: bool,
 }
 
@@ -36,9 +48,11 @@ impl Default for Docs {
         Self {
             path: "docs".to_owned(),
             renderer: Renderer::Scalar,
-            scalar_url: "https://cdn.jsdelivr.net/npm/@scalar/api-reference".to_owned(),
+            scalar_url: SCALAR_URL.to_owned(),
+            scalar_integrity: Some(SCALAR_INTEGRITY.to_owned()),
             scalar_config: Map::new(),
-            redoc_url: "https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js".to_owned(),
+            redoc_url: REDOC_URL.to_owned(),
+            redoc_integrity: Some(REDOC_INTEGRITY.to_owned()),
             lint_fails: false,
         }
     }
@@ -65,10 +79,22 @@ impl Docs {
         self
     }
 
-    /// Where Scalar is loaded from (`api.docs.scalar.url`).
+    /// Where Scalar is loaded from (`api.docs.scalar.url`): a fixed version on jsDelivr unless
+    /// set. The default's hash does not fit another file, so this loads `url` unchecked until
+    /// [`scalar_integrity`](Self::scalar_integrity) gives its hash.
     #[must_use]
     pub fn scalar_url(mut self, url: &str) -> Self {
         url.clone_into(&mut self.scalar_url);
+        self.scalar_integrity = None;
+        self
+    }
+
+    /// The hash of the file at [`scalar_url`](Self::scalar_url), such as `sha384-…`
+    /// (`api.docs.scalar.integrity`). The browser only runs the script when it matches, so a
+    /// file that changed on the CDN never runs on the reference. Call it after `scalar_url`.
+    #[must_use]
+    pub fn scalar_integrity(mut self, integrity: &str) -> Self {
+        self.scalar_integrity = Some(integrity.to_owned());
         self
     }
 
@@ -89,10 +115,21 @@ impl Docs {
         self
     }
 
-    /// Where Redoc is loaded from (`api.docs.redoc.url`).
+    /// Where Redoc is loaded from (`api.docs.redoc.url`): a fixed version on Redoc's CDN unless
+    /// set. The default's hash does not fit another file, so this loads `url` unchecked until
+    /// [`redoc_integrity`](Self::redoc_integrity) gives its hash.
     #[must_use]
     pub fn redoc_url(mut self, url: &str) -> Self {
         url.clone_into(&mut self.redoc_url);
+        self.redoc_integrity = None;
+        self
+    }
+
+    /// The hash of the file at [`redoc_url`](Self::redoc_url), such as `sha384-…`
+    /// (`api.docs.redoc.integrity`). Call it after `redoc_url`.
+    #[must_use]
+    pub fn redoc_integrity(mut self, integrity: &str) -> Self {
+        self.redoc_integrity = Some(integrity.to_owned());
         self
     }
 }
@@ -511,12 +548,13 @@ fn scalar(state: &State, documents: &[Document]) -> Response {
         ),
     );
     configuration.insert("metaData".into(), json!({ "title": title(state) }));
-    let script = escape(&state.config.docs.scalar_url);
+    let docs = &state.config.docs;
+    let script = script(&docs.scalar_url, docs.scalar_integrity.as_deref());
     let configuration = json_in_html(&Value::Object(configuration));
     page(
         &title(state),
         &format!(
-            "<div id=\"app\"></div>\n<script src=\"{script}\"></script>\n<script>Scalar.createApiReference('#app', {configuration})</script>"
+            "<div id=\"app\"></div>\n{script}\n<script>Scalar.createApiReference('#app', {configuration})</script>"
         ),
     )
 }
@@ -551,7 +589,8 @@ fn redoc(request: &Request, state: &State, documents: &[Document]) -> Response {
         )
     };
     let url = json_in_html(&json!(documents.get(selected).map(|d| d.url.as_str())));
-    let script = escape(&state.config.docs.redoc_url);
+    let docs = &state.config.docs;
+    let script = script(&docs.redoc_url, docs.redoc_integrity.as_deref());
     page(
         &title(state),
         &format!(
@@ -563,11 +602,24 @@ fn redoc(request: &Request, state: &State, documents: &[Document]) -> Response {
 </style>
 <header><strong>{}</strong>{switcher}</header>
 <div id="redoc"></div>
-<script src="{script}"></script>
+{script}
 <script>Redoc.init({url}, {{}}, document.getElementById('redoc'))</script>"#,
             escape(&title(state))
         ),
     )
+}
+
+/// The element that loads a renderer's script. With an `integrity` hash the browser refuses a
+/// file that is not the one the hash was made from.
+fn script(url: &str, integrity: Option<&str>) -> String {
+    match integrity.filter(|integrity| !integrity.is_empty()) {
+        Some(integrity) => format!(
+            "<script src=\"{}\" integrity=\"{}\" crossorigin=\"anonymous\"></script>",
+            escape(url),
+            escape(integrity)
+        ),
+        None => format!("<script src=\"{}\"></script>", escape(url)),
+    }
 }
 
 fn page(title: &str, body: &str) -> Response {
@@ -631,6 +683,53 @@ mod tests {
         assert!(!html.contains("<img"), "{html}");
         assert!(!html.contains("javascript:"), "{html}");
         assert!(html.contains(r#"<a href="https://e.org">y</a>"#), "{html}");
+    }
+
+    #[test]
+    fn loads_scripts_at_a_fixed_version_with_their_hash() {
+        let docs = Docs::new();
+        assert_eq!(
+            script(&docs.scalar_url, docs.scalar_integrity.as_deref()),
+            format!(
+                r#"<script src="{SCALAR_URL}" integrity="{SCALAR_INTEGRITY}" crossorigin="anonymous"></script>"#
+            )
+        );
+        assert_eq!(
+            script(&docs.redoc_url, docs.redoc_integrity.as_deref()),
+            format!(
+                r#"<script src="{REDOC_URL}" integrity="{REDOC_INTEGRITY}" crossorigin="anonymous"></script>"#
+            )
+        );
+        // A version in the URL, so the CDN cannot serve a newer file at it.
+        assert!(SCALAR_URL.contains("@1.86.1/") && REDOC_URL.contains("/v2.5.4/"));
+    }
+
+    #[test]
+    fn another_url_is_not_checked_against_the_default_hash() {
+        // The default hash would make the browser refuse any other file.
+        let docs = Docs::new()
+            .scalar_url("/vendor/scalar.js?a=1&b=2")
+            .redoc_url("/vendor/redoc.js");
+        assert_eq!(
+            script(&docs.scalar_url, docs.scalar_integrity.as_deref()),
+            r#"<script src="/vendor/scalar.js?a=1&amp;b=2"></script>"#
+        );
+        assert_eq!(
+            script(&docs.redoc_url, docs.redoc_integrity.as_deref()),
+            r#"<script src="/vendor/redoc.js"></script>"#
+        );
+
+        let docs = docs
+            .scalar_integrity("sha384-own")
+            .redoc_integrity("sha384-\"own");
+        assert_eq!(
+            script(&docs.scalar_url, docs.scalar_integrity.as_deref()),
+            r#"<script src="/vendor/scalar.js?a=1&amp;b=2" integrity="sha384-own" crossorigin="anonymous"></script>"#
+        );
+        assert_eq!(
+            script(&docs.redoc_url, docs.redoc_integrity.as_deref()),
+            r#"<script src="/vendor/redoc.js" integrity="sha384-&quot;own" crossorigin="anonymous"></script>"#
+        );
     }
 
     #[test]

@@ -203,6 +203,8 @@ fusion_stack::docs::routes(route);
 
 :::
 
+The page loads its renderer's script from a CDN at a fixed version, and the browser checks the file against the `integrity` hash in the config, so a file that changed on the CDN never runs on your reference. To use another version, or a copy you host, set `scalar.url` and `scalar.integrity` (`Docs::scalar_url` and `Docs::scalar_integrity` in Rust); `redoc` has the same pair. A `url` without an `integrity` is loaded unchecked.
+
 `php artisan api:changelog` (`laravel api:changelog` in Rust) writes the same changelog as Markdown, from the descriptions of the version changes.
 
 ## Docs linting
