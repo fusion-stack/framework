@@ -128,7 +128,7 @@ route
 :::
 
 - Responses are stored in the latest version's shape, so one entry serves every pinned version: older clients get it through their version changes.
-- Entries are kept per client, using the cache key above. `shared: true` (`.shared()` in Rust) keeps one entry for everyone; use it only for data every caller may see.
+- Entries are kept per client, using the cache key above. In PHP, a user signed in through a guard that is not in `api.auth.guards` has no client, so their entries are kept per user. `shared: true` (`.shared()` in Rust) keeps one entry for everyone; use it only for data every caller may see.
 - `{order}` in a tag is replaced with the route parameter, so `orders:{order}` becomes `orders:42`.
 - Responses carry `X-Response-Cache: hit` or `miss`.
 
