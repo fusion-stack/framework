@@ -122,8 +122,8 @@ impl laravel::auth::Authenticatable for Member {
     }
 }
 
-/// The playground with two cached routes that answer with the signed-in member: one per caller
-/// and one shared.
+/// The playground with routes that answer with the signed-in member: two cached ones, one per
+/// caller and one shared, and a write.
 fn app_with_member_routes() -> Application {
     async fn me(request: Request) -> Json<Value> {
         // Asking for a member fails for a guest here, as no session guard logs members in.
@@ -139,6 +139,7 @@ fn app_with_member_routes() -> Application {
                     .middleware(crate::fusion_stack())
                     .group(|route| {
                         route.get("/me", me).middleware(CacheResponse::new(60));
+                        route.post("/me", me);
                         route
                             .get("/me/shared", me)
                             .middleware(CacheResponse::new(60).shared());
@@ -199,6 +200,56 @@ async fn a_signed_in_user_without_a_client_never_shares_the_guest_cache_entry(ap
         .acting_as(&grace)
         .await
         .assert_header("x-response-cache", "hit");
+}
+
+#[laravel::test(app = app_with_member_routes)]
+async fn a_signed_in_user_without_a_client_is_never_replayed_a_stored_response(app: Application) {
+    let (ada, grace) = (Member(1), Member(2));
+
+    // Neither response is stored, so the same key gets each member their own.
+    app.post("/v1/me")
+        .acting_as(&ada)
+        .idempotency_key("same-key")
+        .await
+        .assert_ok()
+        .assert_not_idempotent_replay()
+        .assert_json(json!({ "member": 1 }));
+    app.post("/v1/me")
+        .acting_as(&grace)
+        .idempotency_key("same-key")
+        .await
+        .assert_ok()
+        .assert_not_idempotent_replay()
+        .assert_json(json!({ "member": 2 }));
+
+    // Guests still share a scope, which no member's response was stored in.
+    app.post("/v1/me")
+        .idempotency_key("same-key")
+        .await
+        .assert_not_idempotent_replay()
+        .assert_json(json!({ "member": null }));
+    app.post("/v1/me")
+        .idempotency_key("same-key")
+        .await
+        .assert_idempotent_replay();
+    app.post("/v1/me")
+        .acting_as(&ada)
+        .idempotency_key("same-key")
+        .await
+        .assert_not_idempotent_replay()
+        .assert_json(json!({ "member": 1 }));
+
+    // An API client has its own scope, as before.
+    app.post("/v1/me")
+        .api_key("fs_test_playground_write")
+        .idempotency_key("same-key")
+        .await
+        .assert_not_idempotent_replay();
+    app.post("/v1/me")
+        .api_key("fs_test_playground_write")
+        .idempotency_key("same-key")
+        .await
+        .assert_idempotent_replay();
 }
 
 /// A receiver that answers every request with a redirect to itself, and counts them.

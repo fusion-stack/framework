@@ -3,6 +3,12 @@
 //! response with `Idempotent-Replayed: true`. A retry must be the same request (the same version,
 //! query and body), or it gets a 422 `idempotency_key_mismatch`. While the first request runs,
 //! retries get a 409 `idempotency_in_progress`.
+//!
+//! Keys are scoped to the API client, and requests without one share the `guest` scope. A user
+//! signed in through Laravel's own guards rather than as a client has no scope of their own, and
+//! the framework says only that someone is signed in, not who. Such a request runs without its
+//! key: it is neither replayed a response from the guest scope nor stored in it, so a retry runs
+//! again. This sees only a user signed in before the `FusionStack` middleware runs.
 
 use std::time::Duration;
 
@@ -72,17 +78,26 @@ where
         )));
     }
 
+    let client = request
+        .extension::<Context>()
+        .and_then(|context| context.client.as_ref());
+    // Someone is signed in, but not as a client: their response must not go in the guest scope,
+    // and there is nothing else to scope the key to. The request runs without its key.
+    if client.is_none() {
+        match request.authenticated().await {
+            Ok(false) => {}
+            Ok(true) => return Ok(inner(request).await),
+            Err(error) => return Ok(Response::new(error)),
+        }
+    }
+    let scope = client.map_or_else(
+        || "guest".to_owned(),
+        |client| format!("client:{}", client.idempotency_scope),
+    );
     let store = match store(settings.store.as_deref()) {
         Ok(store) => store,
         Err(error) => return Ok(Response::new(error)),
     };
-    let scope = request
-        .extension::<Context>()
-        .and_then(|context| context.client.as_ref())
-        .map_or_else(
-            || "guest".to_owned(),
-            |client| format!("client:{}", client.idempotency_scope),
-        );
     let path = request.path().trim_start_matches('/').to_owned();
     let store_key = format!(
         "fusion-stack:idempotency:{}",
