@@ -72,7 +72,7 @@ final class StarterInstallCommand extends Command
     {
         $result = Process::path(base_path())
             ->forever()
-            ->run(['composer', 'require', 'fusion-stack/mcp:^0.2'], function (string $type, string $output): void {
+            ->run(['composer', 'require', 'fusion-stack/mcp:^0.3'], function (string $type, string $output): void {
                 $this->output->write($output);
             });
 

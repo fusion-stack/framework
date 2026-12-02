@@ -82,7 +82,7 @@ acme/
     "generate": "npm run openapi && fusion-stack-client generate openapi.json"
   },
   "dependencies": {
-    "@fusion-stack/client": "^0.2.0"
+    "@fusion-stack/client": "^0.3.0"
   }
 }
 ```
@@ -120,7 +120,7 @@ Keep the package in the API repository, say in `api-client/`. Unlike the monorep
     "build": "fusion-stack-client generate openapi.json --out src && tsc"
   },
   "dependencies": {
-    "@fusion-stack/client": "^0.2.0"
+    "@fusion-stack/client": "^0.3.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
