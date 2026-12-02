@@ -1,8 +1,10 @@
 //! The playground's API through fusion_stack::testing, as an application's own tests would use it.
 
 use fusion_stack::CacheResponse;
+use fusion_stack::auth::api_keys;
 use fusion_stack::errors::ApiErrorCode;
 use fusion_stack::testing::{ApiRequest, ApiResponse, assert_round_trip};
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -75,6 +77,44 @@ async fn errors_carry_their_code(app: Application) {
         .await
         .assert_api_error("api_version_retired")
         .assert_status(410);
+}
+
+async fn whoami(app: &Application, path: &str, key: &str) -> TestResponse {
+    app.post(path)
+        .api_version("2026-11-30.atlas")
+        .api_key(key)
+        .json(json!({}))
+        .await
+}
+
+#[laravel::test(app = app)]
+async fn an_api_key_stops_working_the_moment_it_expires(app: Application) {
+    app.freeze_time();
+    let expires_at = (laravel::now() + 30.days()).timestamp();
+    let key = |name: &str, expires_at| api_keys::Issue {
+        name: name.to_owned(),
+        expires_at,
+        ..Default::default()
+    };
+    api_keys::insert("fs_live_expiring", key("CI", Some(expires_at)))
+        .await
+        .unwrap();
+    api_keys::insert("fs_live_forever", key("Billing", None))
+        .await
+        .unwrap();
+
+    app.travel_to(expires_at - 1.second());
+    whoami(&app, "/v1/whoami", "fs_live_expiring")
+        .await
+        .assert_ok();
+
+    app.travel_to(expires_at);
+    whoami(&app, "/v1/whoami", "fs_live_expiring")
+        .await
+        .assert_status(401);
+    whoami(&app, "/v1/whoami", "fs_live_forever")
+        .await
+        .assert_ok();
 }
 
 #[laravel::test(app = app)]

@@ -7,10 +7,10 @@ The `FusionStack` service provider registers the same `api:` commands as the PHP
 ## `api:key:create`
 
 ```shell
-laravel api:key:create "Billing service" --scope orders:write --scope 'customers:*' [--pin 2026-06-01] [--test]
+laravel api:key:create "Billing service" --scope orders:write --scope 'customers:*' [--pin 2026-06-01] [--expires-in 90] [--test]
 ```
 
-Creates a key, pinned to the latest version unless `--pin` names one, and prints it once. Needs the `database` feature.
+Creates a key, pinned to the latest version unless `--pin` names one, and prints it once. `--expires-in` takes the days until the key stops working; without it, the key never expires. `--test` creates an `fs_test_` key, which production turns away unless `Config::test_keys_in_production` is on. Needs the `database` feature.
 
 ## `api:key:pin`
 

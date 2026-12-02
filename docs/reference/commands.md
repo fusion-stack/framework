@@ -31,7 +31,8 @@ php artisan api:key:create "Billing service" --scope=orders:read --scope=orders:
 | `name` | What the key is for. |
 | `--scope=*` | A scope to grant; repeat for several, or `--scope='*'` for every scope. |
 | `--pin=` | The version to pin the key to. Defaults to the latest version. |
-| `--test` | Create an `fs_test_` key instead of an `fs_live_` one. |
+| `--expires-in=` | Days until the key stops working, from 1 to 36500. Without it, the key never expires. |
+| `--test` | Create an `fs_test_` key instead of an `fs_live_` one. Production turns test keys away unless `auth.test_keys_in_production` is on. |
 
 ## `api:key:pin`
 

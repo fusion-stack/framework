@@ -119,7 +119,7 @@ The `code` is stable; the `detail` is for people and may change. Handle the code
 | --- | --- |
 | `rate_limited` | Wait `Retry-After` seconds, then retry. `RateLimit-Remaining` on every response shows how close you are. |
 | `validation_failed` | Show each error next to the field its `source.pointer` names. |
-| `unauthenticated` | The key is missing, wrong or revoked. Retrying will not help. |
+| `unauthenticated` | The key is missing, wrong, expired or revoked. Retrying will not help. |
 | `insufficient_scope` | The key lacks `meta.required_scope`. Ask for a key with it. |
 | `idempotency_in_progress` | The first request with this key is still running. Retry shortly with the same key. |
 | `idempotency_key_mismatch` | The key was used for a different request. Use a new key. |

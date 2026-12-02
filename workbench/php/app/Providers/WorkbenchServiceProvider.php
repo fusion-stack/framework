@@ -57,6 +57,8 @@ final class WorkbenchServiceProvider extends ServiceProvider
         config(['api.openapi.error_codes' => [ErrorCode::class]]);
         // The seeded webhook endpoints are the playground's own receiver, on 127.0.0.1.
         config(['api.webhooks.allow_private_addresses' => true]);
+        // The seeded keys are test keys with fixed values, which work wherever the playground runs.
+        config(['api.auth.test_keys_in_production' => true]);
 
         // laravel/mcp rejects browser requests from origins other than localhost and app.url. The
         // playground is reached through orb portals on their own hostnames, so its request console

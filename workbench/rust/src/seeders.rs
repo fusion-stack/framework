@@ -88,6 +88,7 @@ pub async fn database() -> laravel::Result<()> {
                 scopes: scopes.iter().map(|scope| (*scope).to_owned()).collect(),
                 version: Some(version.to_owned()),
                 rate_limit_tier: tier.map(str::to_owned),
+                expires_at: None,
                 test: true,
             },
         )

@@ -34,7 +34,7 @@ bootstrap/app.php … API routes already registered
 
 - It publishes `config/api.php`, with JSON:API error rendering limited to your API's paths (`errors.paths` is `['api/*']`), so web pages keep Laravel's error pages.
 - It leaves an existing `routes/api.php` alone. Without one, it creates it and registers it in `bootstrap/app.php`, as `install:api` would.
-- It offers to run three migrations, for API keys, version usage and webhooks. They only add tables.
+- It offers to run the package's migrations, for API keys, version usage and webhooks. They only add tables of their own.
 - It asks whether to install the [MCP server](../guide/mcp). You can add it later.
 
 ## 2. Add a `v1` group

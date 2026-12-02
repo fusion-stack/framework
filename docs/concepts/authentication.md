@@ -35,16 +35,23 @@ curl localhost:8000/v1/orders -H "Authorization: Bearer fs_live_…"
 ```
 
 - Keys start with `fs_live_`, or `fs_test_` with `--test`, so they are easy to recognise in logs and secret scanners.
+- Test keys are for development and staging, where a key is easiest to leak. When `APP_ENV` is `production`, they get a `401` like an unknown key, unless you turn on `auth.test_keys_in_production` (`Config::test_keys_in_production(true)` in Rust).
 - Only a SHA-256 hash of the key is stored. Lost keys cannot be shown again: create a new one.
 - When versioning is on, a new key is pinned to the latest version, or the one `--pin` gives. `php artisan api:key:pin 1 2027-01-15.atlas` (or `laravel api:key:pin 1 2027-01-15.atlas` in Rust) moves it when its owner upgrades.
 - `last_used_at` is updated at most once a minute, and `$key->revoke()` (`api_keys::revoke(id)` in Rust) stops a key working at once.
+- A key works until it is revoked, unless it has an expiry: `--expires-in=90` makes one that stops working after 90 days. Give short-lived keys to CI jobs, contractors and trials, so a forgotten key does not stay valid for ever.
 
-In code, `ApiKey::issue()` (`api_keys::issue()` in Rust) creates a key and returns it with its plain-text value, for a settings page where your users create their own. Rust keys have no owner columns, so keep the returned ID against the owner yourself, and pass the version to pin to:
+In code, `ApiKey::issue()` (`api_keys::issue()` in Rust) creates a key and returns it with its plain-text value, for a settings page where your users create their own. Rust keys have no owner columns, so keep the returned ID against the owner yourself, and pass the version to pin to. Both take an expiry:
 
 ::: code-group
 
 ```php [PHP]
-[$key, $plain] = ApiKey::issue('Zapier', ['orders:read'], attributes: ['owner_id' => $team->id, 'owner_type' => Team::class]);
+[$key, $plain] = ApiKey::issue(
+    'Zapier',
+    ['orders:read'],
+    attributes: ['owner_id' => $team->id, 'owner_type' => Team::class],
+    expiresAt: now()->addDays(90),
+);
 ```
 
 ```rust [Rust]
@@ -54,6 +61,7 @@ let (id, plain) = api_keys::issue(api_keys::Issue {
     name: "Zapier".to_owned(),
     scopes: vec!["orders:read".to_owned()],
     version: Some("2027-01-15.atlas".to_owned()),
+    expires_at: Some((laravel::now() + 90.days()).timestamp()),
     ..Default::default()
 })
 .await?;

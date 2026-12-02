@@ -193,6 +193,7 @@ mod database {
 
     use laravel::console::{Console, clap};
     use laravel::db::{self, col};
+    use laravel::prelude::ToSpan;
     use serde_json::Value;
 
     use super::{detail, state};
@@ -304,7 +305,10 @@ mod database {
         /// The version to pin the key to. Defaults to the latest version.
         #[arg(long)]
         pin: Option<String>,
-        /// Create an fs_test_ key.
+        /// Days until the key stops working. Without it, the key never expires.
+        #[arg(long, value_name = "DAYS", value_parser = clap::value_parser!(i64).range(1..=36500))]
+        expires_in: Option<i64>,
+        /// Create an fs_test_ key, which production turns away.
         #[arg(long)]
         test: bool,
     }
@@ -318,11 +322,16 @@ mod database {
                     .and_then(|state| state.registry.as_ref())
                     .map(|registry| registry.latest.to_string())
             });
+            let expires_at = match self.expires_in {
+                Some(days) => Some(laravel::now().checked_add(days.days())?.timestamp()),
+                None => None,
+            };
             let (id, plain) = api_keys::issue(api_keys::Issue {
                 name: self.name,
                 scopes: self.scopes.clone(),
                 version: version.clone(),
                 rate_limit_tier: None,
+                expires_at,
                 test: self.test,
             })
             .await?;
@@ -342,6 +351,10 @@ mod database {
                 "Pinned version",
                 version.as_deref().unwrap_or("the default version"),
             );
+            if let Some(expires_at) = expires_at {
+                let expires = format!("{} UTC", expires_at.strftime("%Y-%m-%d %H:%M"));
+                detail(console, "Expires", &expires);
+            }
             Ok(())
         }
     }

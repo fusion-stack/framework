@@ -27,6 +27,7 @@ let api = FusionStack::new(
 | --- | --- | --- |
 | `auth(bool)` | `api.auth.enabled` | `true` |
 | `client_resolver(auth::resolver(...))` | `api.auth.guards`, `api.auth.resolvers` | The crate's API keys only |
+| `test_keys_in_production(allow)` | `api.auth.test_keys_in_production` | `false` |
 
 A resolver gets the request's headers and returns an `ApiClient`, or `None` to fall through to API keys and then a guest.
 

@@ -19,6 +19,7 @@ Each request tries `guards` in order. The first that authenticates it becomes th
 | `resolvers` | `api_key` → `ApiKeyResolver`, `sanctum` → `SanctumResolver` | The resolver for each guard. |
 | `resolver` | `AttributeResolver` | The resolver for guards not in `resolvers`. It reads the attributes below from the authenticated model or token claims. |
 | `attributes` | `scopes` → `api_scopes`, `version` → `api_version`, `rate_limit_tier` → `api_rate_limit_tier` | Which attributes hold the client's scopes, pinned version and rate limit tier. |
+| `test_keys_in_production` | `false` | Whether `fs_test_` API keys work when `APP_ENV` is `production`. Off, production answers them with a 401, as it does an unknown key. |
 
 ## `rate_limit`
 

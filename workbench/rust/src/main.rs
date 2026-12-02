@@ -69,6 +69,8 @@ fn fusion_stack() -> FusionStack {
             .rate_limit_tier("guest", Tier::new(1000, 60))
             // The seeded webhook endpoints are the playground's own receiver, on 127.0.0.1.
             .webhook_private_addresses(true)
+            // The seeded keys are test keys with fixed values, which work wherever the playground runs.
+            .test_keys_in_production(true)
             .versions(
                 Versions::new("2026-11-30.atlas")
                     .default_version("2026-06-01")

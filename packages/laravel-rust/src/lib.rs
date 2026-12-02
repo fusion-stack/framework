@@ -85,6 +85,8 @@ pub struct Config {
     pub(crate) idempotency: IdempotencyConfig,
     pub(crate) auth: bool,
     pub(crate) client_resolver: Option<auth::ClientResolver>,
+    #[cfg(feature = "database")]
+    pub(crate) test_keys_in_production: bool,
     pub(crate) rate_limit: RateLimitConfig,
     pub(crate) track_usage: bool,
     pub(crate) openapi: openapi::Settings,
@@ -148,6 +150,8 @@ impl Default for Config {
             },
             auth: true,
             client_resolver: None,
+            #[cfg(feature = "database")]
+            test_keys_in_production: false,
             track_usage: true,
             openapi: openapi::Settings::default(),
             docs: docs::Docs::default(),
@@ -276,6 +280,16 @@ impl Config {
     #[must_use]
     pub fn client_resolver(mut self, resolver: auth::ClientResolver) -> Self {
         self.client_resolver = Some(resolver);
+        self
+    }
+
+    /// Whether `fs_test_` API keys work in production (`api.auth.test_keys_in_production`, off).
+    /// Test keys are for development and staging, where they are easiest to leak, so production
+    /// turns them away. Needs the `database` feature.
+    #[cfg(feature = "database")]
+    #[must_use]
+    pub const fn test_keys_in_production(mut self, allow: bool) -> Self {
+        self.test_keys_in_production = allow;
         self
     }
 
@@ -530,7 +544,7 @@ async fn handle(state: Arc<State>, mut request: Request, next: Next) -> laravel:
         .request_ids
         .then(|| request_id::assign(&mut request));
     let client = if state.config.auth {
-        auth::resolve(state.config.client_resolver.as_ref(), &request).await?
+        auth::resolve(&state.config, &request).await?
     } else {
         None
     };

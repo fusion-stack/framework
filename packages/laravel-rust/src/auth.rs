@@ -113,16 +113,21 @@ where
 
 /// Resolves the request's client: the application's resolver, then the crate's API keys.
 pub(crate) async fn resolve(
-    resolver: Option<&ClientResolver>,
+    config: &crate::Config,
     request: &Request,
 ) -> laravel::Result<Option<ApiClient>> {
-    if let Some(resolver) = resolver
+    if let Some(resolver) = config.client_resolver.as_ref()
         && let Some(client) = resolver(request.headers().clone()).await?
     {
         return Ok(Some(client));
     }
     #[cfg(feature = "database")]
     if let Some(token) = request.bearer_token()
+        && !api_keys::turned_away(
+            token,
+            laravel::config().app.env.is_production(),
+            config.test_keys_in_production,
+        )
         && let Some(key) = api_keys::find_by_token(token).await?
     {
         api_keys::touch_last_used(key.id).await?;
@@ -194,9 +199,13 @@ impl Middleware for RequiresScope {
 
 /// API keys in the `api_keys` table, as the PHP package's `ApiKey` model keeps them: only a
 /// SHA-256 hash of each key is stored, with its prefix and last four characters to recognise it.
+/// A key works until it is revoked or reaches `expires_at`. An `fs_test_` key is for development
+/// and staging: production turns it away unless
+/// [`Config::test_keys_in_production`](crate::Config::test_keys_in_production) is on.
 #[cfg(feature = "database")]
 pub mod api_keys {
     use laravel::db::{self, col, values};
+    use laravel::time::Timestamp;
     use sha2::{Digest, Sha256};
 
     use super::ApiClient;
@@ -216,6 +225,8 @@ pub mod api_keys {
         pub scopes: Option<String>,
         pub version: Option<String>,
         pub rate_limit_tier: Option<String>,
+        /// When the key stops working, or `None` for a key that never expires.
+        pub expires_at: Option<Timestamp>,
     }
 
     impl ApiKey {
@@ -239,6 +250,13 @@ pub mod api_keys {
         }
     }
 
+    /// Whether a key is turned away before it is looked up: a test key in production, unless the
+    /// application allows them. Test keys are for development and staging, where they are
+    /// easiest to leak, as in the PHP package.
+    pub(crate) fn turned_away(token: &str, production: bool, allowed: bool) -> bool {
+        production && !allowed && token.starts_with(TEST_PREFIX)
+    }
+
     /// The SHA-256 hash the table keeps of a key.
     #[must_use]
     pub fn hash(plain: &str) -> String {
@@ -248,7 +266,8 @@ pub mod api_keys {
             .collect()
     }
 
-    /// What a new key is for: its name and scopes, its pin, and whether it is a test key.
+    /// What a new key is for: its name and scopes, its pin, when it expires, and whether it is a
+    /// test key.
     #[derive(Debug, Clone, Default)]
     pub struct Issue {
         pub name: String,
@@ -257,6 +276,9 @@ pub mod api_keys {
         /// never reach them until they are upgraded, as PHP's `ApiKey::issue` does.
         pub version: Option<String>,
         pub rate_limit_tier: Option<String>,
+        /// When the key stops working, such as `(laravel::now() + 90.days()).timestamp()`, or
+        /// `None` for a key that never expires.
+        pub expires_at: Option<Timestamp>,
         pub test: bool,
     }
 
@@ -302,6 +324,7 @@ pub mod api_keys {
                     scopes: serde_json::to_string(&issue.scopes).unwrap_or_default(),
                     version: issue.version,
                     rate_limit_tier: issue.rate_limit_tier,
+                    expires_at: issue.expires_at,
                     created_at: now,
                     updated_at: now,
                 },
@@ -310,8 +333,9 @@ pub mod api_keys {
             .await
     }
 
-    /// The unrevoked key with this plain-text value. Values without a key prefix are not looked
-    /// up, so other bearer tokens cost no query.
+    /// The key with this plain-text value, unless it is revoked or expired. Values without a key
+    /// prefix are not looked up, so other bearer tokens cost no query. The `FusionStack`
+    /// middleware also turns away test keys in production.
     ///
     /// # Errors
     ///
@@ -329,9 +353,14 @@ pub mod api_keys {
                 "scopes",
                 "version",
                 "rate_limit_tier",
+                "expires_at",
             ])
             .filter(col("token_hash").eq(hash(token)))
             .filter(col("revoked_at").is_null())
+            .filter(db::any([
+                col("expires_at").is_null(),
+                col("expires_at").gt(laravel::now().timestamp()),
+            ]))
             .first()
             .await
     }
@@ -393,5 +422,19 @@ mod tests {
         assert!(!client.has_scope("ordersx:read"));
         assert!(ApiClient::new("b").scopes(["*"]).has_scope("anything"));
         assert!(!ApiClient::new("c").has_scope("orders:read"));
+    }
+
+    #[cfg(feature = "database")]
+    #[test]
+    fn only_production_turns_test_keys_away_unless_they_are_allowed() {
+        use super::api_keys::turned_away;
+
+        // (key, production, allowed) => turned away
+        assert!(turned_away("fs_test_abc", true, false));
+        assert!(!turned_away("fs_test_abc", true, true));
+        assert!(!turned_away("fs_test_abc", false, false));
+        assert!(!turned_away("fs_live_abc", true, false));
+        // The prefix is what counts, not `test` somewhere in the key.
+        assert!(!turned_away("fs_live_fs_test_", true, false));
     }
 }
