@@ -82,6 +82,15 @@
   letter-spacing: -0.02em;
 }
 
+/* The GitHub link stays in the nav bar at every width, instead of moving into the "..." menu
+   below 1280px, which then no longer repeats it. */
+.VPNavBarSocialLinks {
+  display: flex !important;
+}
+.VPNavBarExtra .group:has(.social-links) {
+  display: none;
+}
+
 /* Headings in the brand's tight, heavy style. */
 .vp-doc h1,
 .vp-doc h2,
