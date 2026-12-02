@@ -6,6 +6,11 @@
 //! The cached body is the latest version's, from before the version changes run, so every
 //! version shares an entry. Entries are scoped to the API client (`guest` without one) unless the
 //! route marks them [`CacheResponse::shared`].
+//!
+//! A user signed in through Laravel's own guards (the session guard, or a `RequestGuard` run by
+//! `Authenticate::via`) rather than as an API client has no client to scope an entry to, and the
+//! framework says only that someone is signed in, not who. Such a request skips the cache unless
+//! the route's entries are shared: it is neither answered from the guest entry nor stored in it.
 
 use std::time::Duration;
 
@@ -42,6 +47,10 @@ const GENERATION_TTL: Duration = Duration::from_secs(10 * 365 * 24 * 60 * 60);
 
 /// Route middleware that caches a route's successful GET responses, as `#[CacheResponse]` does in
 /// PHP. Tags may name route parameters, such as `orders:{order}`.
+///
+/// A hit answers without running the middleware listed after this one, and this one only knows
+/// about a user that earlier middleware signed in. List `RequiresScope` and `Authenticate` before
+/// it, or a hit skips them and a signed-in user's response is stored for guests.
 ///
 /// ```no_run
 /// # use laravel::prelude::*;
@@ -105,6 +114,11 @@ impl Middleware for CacheResponse {
         let Some(context) = context else {
             return Ok(next.run(request).await);
         };
+        // Someone is signed in, but not as a client: their response must not go in the guest
+        // entry, and there is nothing else to key it by.
+        if !self.shared && context.client.is_none() && request.authenticated().await? {
+            return Ok(next.run(request).await);
+        }
         let store = store(context.state.config.response_cache.store.as_deref())?;
 
         let account = if self.shared {
@@ -233,6 +247,10 @@ fn tag_for(tag: &str, request: &Request) -> String {
 /// The request's response cache key and what it is made of, as the PHP package's `CacheKey`
 /// makes them: the method (HEAD as GET), path, pinned version, client (`guest` without one) and
 /// query, with `include` and `fields` values in any order. The key is the same in both packages.
+///
+/// A user signed in through Laravel's own guards without being an API client gets the `guest` key,
+/// which the PHP package scopes to the user instead. Before caching anything that is not the same
+/// for every caller under this key, check `request.authenticated()`, as [`CacheResponse`] does.
 #[must_use]
 pub fn cache_key(request: &Request) -> (String, Value) {
     let context = request.extension::<Context>();

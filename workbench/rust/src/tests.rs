@@ -1,12 +1,18 @@
 //! The playground's API through fusion_stack::testing, as an application's own tests would use it.
 
+use fusion_stack::CacheResponse;
 use fusion_stack::errors::ApiErrorCode;
 use fusion_stack::testing::{ApiRequest, ApiResponse, assert_round_trip};
 use laravel::testing::prelude::*;
+use serde_json::Value;
 
 use crate::versioning::RenameCustomerNameToFullName;
 
 fn app() -> Application {
+    builder().create()
+}
+
+fn builder() -> laravel::foundation::ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
@@ -29,7 +35,6 @@ fn app() -> Application {
         ])
         .refresh_database()
         .seed_once(crate::seeders::database)
-        .create()
 }
 
 #[laravel::test(app = app)]
@@ -95,6 +100,105 @@ async fn a_retry_with_the_same_key_is_replayed(app: Application) {
         .assert_created()
         .assert_idempotent_replay()
         .assert_json(first.json());
+}
+
+/// A user of the application's own, signed in by Laravel's guards rather than as an API client.
+#[derive(Clone)]
+struct Member(i64);
+
+impl laravel::auth::Authenticatable for Member {
+    type Id = i64;
+
+    fn auth_id(&self) -> i64 {
+        self.0
+    }
+
+    fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+        None
+    }
+
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+/// The playground with two cached routes that answer with the signed-in member: one per caller
+/// and one shared.
+fn app_with_member_routes() -> Application {
+    async fn me(request: Request) -> Json<Value> {
+        // Asking for a member fails for a guest here, as no session guard logs members in.
+        let member: Option<Member> = request.user().await.ok().flatten();
+        Json(json!({ "member": member.map(|member| member.0) }))
+    }
+
+    builder()
+        .with_routing(|routing, _| {
+            routing.api(|route| {
+                route
+                    .prefix("/v1")
+                    .middleware(crate::fusion_stack())
+                    .group(|route| {
+                        route.get("/me", me).middleware(CacheResponse::new(60));
+                        route
+                            .get("/me/shared", me)
+                            .middleware(CacheResponse::new(60).shared());
+                    });
+            });
+        })
+        .create()
+}
+
+#[laravel::test(app = app_with_member_routes)]
+async fn a_signed_in_user_without_a_client_never_shares_the_guest_cache_entry(app: Application) {
+    let (ada, grace) = (Member(1), Member(2));
+
+    // Neither response is stored, so each member gets their own.
+    app.get("/v1/me")
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_header_missing("x-response-cache")
+        .assert_json(json!({ "member": 1 }));
+    app.get("/v1/me")
+        .acting_as(&grace)
+        .await
+        .assert_ok()
+        .assert_header_missing("x-response-cache")
+        .assert_json(json!({ "member": 2 }));
+
+    // Guests still share an entry, which no member's response was stored in.
+    app.get("/v1/me")
+        .await
+        .assert_header("x-response-cache", "miss")
+        .assert_json(json!({ "member": null }));
+    app.get("/v1/me")
+        .await
+        .assert_header("x-response-cache", "hit");
+    app.get("/v1/me")
+        .acting_as(&ada)
+        .await
+        .assert_header_missing("x-response-cache")
+        .assert_json(json!({ "member": 1 }));
+
+    // An API client has its own entry, as before.
+    app.get("/v1/me")
+        .api_key("fs_test_playground_read")
+        .await
+        .assert_header("x-response-cache", "miss");
+    app.get("/v1/me")
+        .api_key("fs_test_playground_read")
+        .await
+        .assert_header("x-response-cache", "hit");
+
+    // A shared entry is for every caller, signed in or not.
+    app.get("/v1/me/shared")
+        .acting_as(&ada)
+        .await
+        .assert_header("x-response-cache", "miss");
+    app.get("/v1/me/shared")
+        .acting_as(&grace)
+        .await
+        .assert_header("x-response-cache", "hit");
 }
 
 /// A receiver that answers every request with a redirect to itself, and counts them.

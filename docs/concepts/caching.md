@@ -128,13 +128,13 @@ route
 :::
 
 - Responses are stored in the latest version's shape, so one entry serves every pinned version: older clients get it through their version changes.
-- Entries are kept per client, using the cache key above. In PHP, a user signed in through a guard that is not in `api.auth.guards` has no client, so their entries are kept per user. `shared: true` (`.shared()` in Rust) keeps one entry for everyone; use it only for data every caller may see.
+- Entries are kept per client, using the cache key above. A signed-in user may have no client: in PHP, one from a guard that is not in `api.auth.guards`, and in Rust, one from Laravel's session guard or `Authenticate::via`. PHP keeps such a user's entries per user. Rust cannot tell such users apart, so their requests skip the cache: they get no `X-Response-Cache` header. `shared: true` (`.shared()` in Rust) keeps one entry for everyone; use it only for data every caller may see.
 - `{order}` in a tag is replaced with the route parameter, so `orders:{order}` becomes `orders:42`.
 - Responses carry `X-Response-Cache: hit` or `miss`.
 
 Nothing is cached until an action opts in, and `response_cache.enabled` (`Config::response_cache(false)` in Rust) turns every one off at once. Entries live in the cache store `response_cache.store` (`Config::response_cache_store`) names, or the default store.
 
-A cache hit skips the controller, so checks made inside it, such as policies or `ApiQuery::scope()`, do not run. Authentication, `#[RequiresScope]` and route middleware such as `can:` run before the cache, so a hit never skips them. In Rust, authentication runs in the `FusionStack` middleware, before the cache; list `RequiresScope` before `CacheResponse` in a route's middleware so it runs first too.
+A cache hit skips the controller, so checks made inside it, such as policies or `ApiQuery::scope()`, do not run. Authentication, `#[RequiresScope]` and route middleware such as `can:` run before the cache, so a hit never skips them. In Rust, authentication runs in the `FusionStack` middleware, before the cache; list `RequiresScope`, and `Authenticate` when the route uses Laravel's own guards, before `CacheResponse` in a route's middleware so they run first too.
 
 ### Flushing
 
