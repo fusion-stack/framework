@@ -112,6 +112,7 @@ Needs the `database` feature.
 | --- | --- | --- |
 | `webhook_delivery(timeout, backoff, disable_after)` | `api.webhooks.timeout`, `backoff`, `disable_after` | 10 s; a minute up to 12 hours; 5 |
 | `webhook_queue(connection, queue)` | `api.webhooks.connection`, `queue` | The defaults |
+| `webhook_private_addresses(allow)` | `api.webhooks.allow_private_addresses` | `false` |
 
 ## `errors`
 

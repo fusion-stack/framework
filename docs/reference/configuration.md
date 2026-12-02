@@ -122,6 +122,7 @@ The API reference page, with a switcher between the released versions that are n
 | `timeout` | `10` | How many seconds a delivery waits for a response. |
 | `backoff` | 1 min to 12 h | The delays in seconds between retries of a failed delivery. The defaults make 8 attempts over about 23 hours. The `sync` queue cannot delay jobs, so there each delivery is tried once. |
 | `disable_after` | `5` | Disable an endpoint after this many deliveries in a row fail, and dispatch `WebhookEndpointDisabled`. `null` never disables. |
+| `allow_private_addresses` | `false` | Deliver to addresses that are not on the public internet, such as localhost and private networks. Off, a delivery to such a host fails without being sent. Redirects are never followed. |
 
 ## `errors`
 

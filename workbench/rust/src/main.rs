@@ -67,6 +67,8 @@ fn fusion_stack() -> FusionStack {
             // The conformance suite sends a few hundred guest requests a minute, so guests get
             // more than the default 60. Rate limiting itself is tried with the sandbox key.
             .rate_limit_tier("guest", Tier::new(1000, 60))
+            // The seeded webhook endpoints are the playground's own receiver, on 127.0.0.1.
+            .webhook_private_addresses(true)
             .versions(
                 Versions::new("2026-11-30.atlas")
                     .default_version("2026-06-01")

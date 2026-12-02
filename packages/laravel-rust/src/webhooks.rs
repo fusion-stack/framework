@@ -6,6 +6,12 @@
 //!
 //! Receivers check `Webhook-Signature` with [`Signer::verify`]; it is `t=<unix time>,v1=<hex>`,
 //! where the hex is an HMAC-SHA256 of `<unix time>.<body>` with the endpoint's secret.
+//!
+//! An endpoint's URL may come from a user, so a delivery is only sent to an address on the public
+//! internet ([`is_public`]) and redirects are not followed, unless
+//! [`Config::webhook_private_addresses`](crate::Config::webhook_private_addresses) allows it.
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
@@ -70,15 +76,69 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0, |diff, (x, y)| diff | (x ^ y)) == 0
 }
 
+/// Whether an IP address is on the public internet: globally reachable, as RFC 6890 lists them,
+/// which leaves out loopback, private networks and link-local addresses such as a cloud metadata
+/// service's. A NAT64 address counts as the IPv4 address it carries, which is where it connects.
+/// The same addresses as the PHP package's `PublicAddressHandler::isPublic`.
+#[must_use]
+pub fn is_public(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(address) => is_public_v4(address),
+        IpAddr::V6(address) => is_public_v6(address),
+    }
+}
+
+fn is_public_v4(address: Ipv4Addr) -> bool {
+    let [a, b, c, _] = address.octets();
+    let special = a == 0
+        || a == 10
+        || (a == 100 && (64..=127).contains(&b))
+        || a == 127
+        || (a == 169 && b == 254)
+        || (a == 172 && (16..=31).contains(&b))
+        || (a == 192 && b == 0 && (c == 0 || c == 2))
+        || (a == 192 && b == 168)
+        || (a == 198 && (b == 18 || b == 19))
+        || (a == 198 && b == 51 && c == 100)
+        || (a == 203 && b == 0 && c == 113)
+        || a >= 240;
+    !special
+}
+
+fn is_public_v6(address: Ipv6Addr) -> bool {
+    let segments = address.segments();
+    // 64:ff9b::/96 carries an IPv4 address in its last four bytes; the rest of 64:ff9b::/32, such
+    // as 64:ff9b:1::/48, is for local use.
+    if segments[0] == 0x64 && segments[1] == 0xff9b {
+        let [.., a, b, c, d] = address.octets();
+        return segments[2..6] == [0; 4] && is_public_v4(Ipv4Addr::new(a, b, c, d));
+    }
+    let special = address.is_unspecified()
+        || address.is_loopback()
+        // IPv4-mapped addresses.
+        || segments[..6] == [0, 0, 0, 0, 0, 0xffff]
+        || segments[..4] == [0x100, 0, 0, 0]
+        // IETF protocol assignments (2001::/23), documentation and 6to4.
+        || (segments[0] == 0x2001 && segments[1] <= 0x1ff)
+        || (segments[0] == 0x2001 && segments[1] == 0xdb8)
+        || segments[0] == 0x2002
+        // Unique local and link-local.
+        || segments[0] & 0xfe00 == 0xfc00
+        || segments[0] & 0xffc0 == 0xfe80;
+    !special
+}
+
 #[cfg(feature = "database")]
 pub use self::store::*;
 
 #[cfg(feature = "database")]
 mod store {
+    use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
     use std::time::Instant;
 
     use laravel::db::{self, col, values};
     use laravel::http::client;
+    use laravel::http::client::reqwest;
     use laravel::prelude::ToSpan;
     use laravel::queue::{Attempt, Queueable, job};
     use serde_json::{Map, Value};
@@ -212,6 +272,7 @@ mod store {
         pub(crate) timeout: u64,
         pub(crate) backoff: Vec<u64>,
         pub(crate) disable_after: Option<i64>,
+        pub(crate) allow_private_addresses: bool,
     }
 
     impl Default for Settings {
@@ -222,6 +283,7 @@ mod store {
                 timeout: 10,
                 backoff: vec![60, 300, 1800, 3600, 10_800, 21_600, 43_200],
                 disable_after: Some(5),
+                allow_private_addresses: false,
             }
         }
     }
@@ -404,26 +466,37 @@ mod store {
         let event_id = text(&delivery, "event_id").unwrap_or_default();
 
         let started = Instant::now();
-        let sent = client::post(url.as_str())
-            .header("Webhook-Id", event_id.as_str())
-            .header(
-                super::Signer::HEADER,
-                super::Signer::sign(&body, &secret, time::now()),
-            )
-            .header("User-Agent", "Fusion Stack Webhooks")
-            .body(body, "application/json")
-            .timeout(i64::try_from(settings.timeout).unwrap_or(10).seconds())
-            .await;
-        let (status, error) = match sent {
-            Ok(response) if response.successful() => (Some(response.status().as_u16()), None),
-            Ok(response) => {
-                let status = response.status().as_u16();
-                (
-                    Some(status),
-                    Some(format!("The endpoint responded with {status}.")),
+        let destination = if settings.allow_private_addresses {
+            Destination::Unchecked
+        } else {
+            let url = url.clone();
+            laravel::task::spawn_blocking(move || Destination::of(&url, lookup)).await?
+        };
+        let (status, error) = if let Destination::Refused(reason) = destination {
+            (None, Some(reason))
+        } else {
+            let sent = client::post(url.as_str())
+                .header("Webhook-Id", event_id.as_str())
+                .header(
+                    super::Signer::HEADER,
+                    super::Signer::sign(&body, &secret, time::now()),
                 )
+                .header("User-Agent", "Fusion Stack Webhooks")
+                .body(body, "application/json")
+                .timeout(i64::try_from(settings.timeout).unwrap_or(10).seconds())
+                .configure_transport(move |transport| destination.apply(transport))
+                .await;
+            match sent {
+                Ok(response) if response.successful() => (Some(response.status().as_u16()), None),
+                Ok(response) => {
+                    let status = response.status().as_u16();
+                    (
+                        Some(status),
+                        Some(format!("The endpoint responded with {status}.")),
+                    )
+                }
+                Err(error) => (None, Some(error.to_string())),
             }
-            Err(error) => (None, Some(error.to_string())),
         };
 
         let attempts = int(&delivery, "attempts") + 1;
@@ -471,6 +544,93 @@ mod store {
             (Some(_), None) => count_failure(&endpoint, endpoint_id, &settings).await?,
         }
         Ok(())
+    }
+
+    /// Where a delivery's request may connect, decided before it is sent so that it cannot reach
+    /// what only the server can.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Destination {
+        /// Private addresses are allowed, so the host is not looked at.
+        Unchecked,
+        /// The host is a public IP address, or the URL is one the client rejects itself.
+        Direct,
+        /// A host name whose addresses are all public. The request connects only to them, so a
+        /// second DNS answer cannot move it somewhere else.
+        Pinned(String, Vec<SocketAddr>),
+        /// A host name that resolved to nothing, or to an address that is not public. The request
+        /// fails with the reason in place of a DNS lookup; an HTTP fake still answers it first.
+        Unreachable(String),
+        /// An IP address that is not public. The request is not sent, faked or not.
+        Refused(String),
+    }
+
+    impl Destination {
+        /// The destination for an endpoint's URL. `lookup` gives a host name's addresses.
+        pub(crate) fn of(url: &str, lookup: impl FnOnce(&str, u16) -> Vec<SocketAddr>) -> Self {
+            // The client parses the URL with the same parser, so both read the same host.
+            let Ok(url) = reqwest::Url::parse(url) else {
+                return Self::Direct;
+            };
+            let Some(host) = url.host_str() else {
+                return Self::Direct;
+            };
+            let private = || {
+                format!(
+                    "The endpoint's host [{}] is not on the public internet, so the webhook was not sent.",
+                    host.trim_matches(['[', ']'])
+                )
+            };
+            if let Ok(address) = host.trim_matches(['[', ']']).parse::<IpAddr>() {
+                return if super::is_public(address) {
+                    Self::Direct
+                } else {
+                    Self::Refused(private())
+                };
+            }
+            let addresses = lookup(host, url.port_or_known_default().unwrap_or(443));
+            if addresses.is_empty() {
+                return Self::Unreachable(format!(
+                    "The endpoint's host [{host}] could not be resolved, so the webhook was not sent."
+                ));
+            }
+            if addresses
+                .iter()
+                .all(|address| super::is_public(address.ip()))
+            {
+                Self::Pinned(host.to_owned(), addresses)
+            } else {
+                Self::Unreachable(private())
+            }
+        }
+
+        /// Makes the request's transport keep to the destination. A redirect is never followed:
+        /// it could lead anywhere, and the signed body with it.
+        fn apply(&self, transport: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+            let transport = transport.redirect(reqwest::redirect::Policy::none());
+            match self {
+                Self::Pinned(host, addresses) => transport.resolve_to_addrs(host, addresses),
+                Self::Unreachable(reason) => transport.dns_resolver(NoLookup(reason.clone())),
+                Self::Unchecked | Self::Direct | Self::Refused(_) => transport,
+            }
+        }
+    }
+
+    /// The system resolver's addresses for a host name, or none when it has none.
+    fn lookup(host: &str, port: u16) -> Vec<SocketAddr> {
+        (host, port)
+            .to_socket_addrs()
+            .map(Iterator::collect)
+            .unwrap_or_default()
+    }
+
+    /// A DNS resolver that fails every lookup with the reason the destination is unreachable.
+    struct NoLookup(String);
+
+    impl reqwest::dns::Resolve for NoLookup {
+        fn resolve(&self, _name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+            let reason = self.0.clone();
+            Box::pin(async move { Err(reason.into()) })
+        }
     }
 
     async fn update_delivery(id: i64, values: db::Values) -> laravel::Result<()> {
@@ -545,7 +705,127 @@ mod store {
 
 #[cfg(test)]
 mod tests {
-    use super::Signer;
+    use std::net::IpAddr;
+
+    use super::{Signer, is_public};
+
+    #[test]
+    fn tells_public_addresses_from_private_ones() {
+        // The list both packages check, from spec/webhook-addresses.json.
+        let addresses: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/webhook-addresses.json"
+        )))
+        .unwrap_or_default();
+        let verdicts = |list: &str| -> Vec<(String, bool)> {
+            addresses[list]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(serde_json::Value::as_str)
+                .map(|address| {
+                    let parsed: Option<IpAddr> = address.parse().ok();
+                    (address.to_owned(), parsed.is_some_and(is_public))
+                })
+                .collect()
+        };
+        let (public, private) = (verdicts("public"), verdicts("private"));
+        assert!(public.len() > 5 && private.len() > 20);
+        assert_eq!(
+            public
+                .iter()
+                .filter(|(_, public)| !public)
+                .collect::<Vec<_>>(),
+            Vec::<&(String, bool)>::new()
+        );
+        assert_eq!(
+            private
+                .iter()
+                .filter(|(_, public)| *public)
+                .collect::<Vec<_>>(),
+            Vec::<&(String, bool)>::new()
+        );
+    }
+
+    #[cfg(feature = "database")]
+    #[test]
+    fn deliveries_connect_only_to_public_addresses_they_checked() {
+        use std::net::SocketAddr;
+
+        use super::Destination;
+
+        let address = |address: &str| -> SocketAddr { address.parse().expect("a socket address") };
+        let never =
+            |_: &str, _: u16| -> Vec<SocketAddr> { panic!("an IP address is not looked up") };
+        let private = |host: &str| {
+            format!(
+                "The endpoint's host [{host}] is not on the public internet, so the webhook was not sent."
+            )
+        };
+
+        for (url, host) in [
+            ("http://127.0.0.1:9/hooks", "127.0.0.1"),
+            // The URL parser reads other spellings of an IPv4 address as the address.
+            ("http://2130706433:9/hooks", "127.0.0.1"),
+            ("http://0x7f.1/hooks", "127.0.0.1"),
+            ("http://[::1]:9/hooks", "::1"),
+            ("http://169.254.169.254/latest/meta-data", "169.254.169.254"),
+            ("https://10.0.0.5/hooks", "10.0.0.5"),
+        ] {
+            assert_eq!(
+                Destination::of(url, never),
+                Destination::Refused(private(host)),
+                "{url}"
+            );
+        }
+        assert_eq!(
+            Destination::of("https://93.184.216.34/hooks", never),
+            Destination::Direct
+        );
+
+        // A name is pinned to the addresses it resolved to, looked up with the URL's port.
+        let public = vec![
+            address("93.184.216.34:443"),
+            address("[2606:4700:4700::1111]:443"),
+        ];
+        assert_eq!(
+            Destination::of("https://hooks.example.com/orders", |host, port| {
+                assert_eq!((host, port), ("hooks.example.com", 443));
+                public.clone()
+            }),
+            Destination::Pinned("hooks.example.com".to_owned(), public.clone())
+        );
+        assert_eq!(
+            Destination::of("http://hooks.example.com:8080/orders", |_, port| vec![
+                SocketAddr::new(public[0].ip(), port)
+            ]),
+            Destination::Pinned(
+                "hooks.example.com".to_owned(),
+                vec![address("93.184.216.34:8080")]
+            )
+        );
+
+        // A name that resolves to a private address among public ones, or to nothing, is refused.
+        assert_eq!(
+            Destination::of("https://hooks.example.com/orders", |_, _| vec![
+                public[0],
+                address("10.0.0.5:443")
+            ]),
+            Destination::Unreachable(private("hooks.example.com"))
+        );
+        assert_eq!(
+            Destination::of("https://localhost/hooks", |_, _| vec![address(
+                "127.0.0.1:443"
+            )]),
+            Destination::Unreachable(private("localhost"))
+        );
+        assert_eq!(
+            Destination::of("https://nowhere.example.com/hooks", |_, _| Vec::new()),
+            Destination::Unreachable(
+                "The endpoint's host [nowhere.example.com] could not be resolved, so the webhook was not sent.".to_owned()
+            )
+        );
+    }
 
     #[test]
     fn signatures_verify_within_the_tolerance() {

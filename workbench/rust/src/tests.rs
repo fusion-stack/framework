@@ -19,6 +19,12 @@ fn app() -> Application {
                 ),
             ),
             ("CACHE_STORE", "memory"),
+            // The same key for every test's application: the seeded webhook endpoints' secrets are
+            // encrypted once, and each application would otherwise get a key of its own.
+            (
+                "APP_KEY",
+                "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+            ),
             ("QUEUE_CONNECTION", "sync"),
         ])
         .refresh_database()
@@ -89,6 +95,63 @@ async fn a_retry_with_the_same_key_is_replayed(app: Application) {
         .assert_created()
         .assert_idempotent_replay()
         .assert_json(first.json());
+}
+
+/// A receiver that answers every request with a redirect to itself, and counts them.
+fn redirecting_receiver() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    let base = format!("http://{}", listener.local_addr().expect("the port"));
+    let requests = std::sync::Arc::new(AtomicUsize::new(0));
+    let (counter, location) = (requests.clone(), format!("{base}/internal"));
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            counter.fetch_add(1, Ordering::SeqCst);
+            // The delivery is small enough to arrive in one read.
+            let _ = stream.read(&mut [0; 8192]);
+            let _ = stream.write_all(
+                format!("HTTP/1.1 307 Temporary Redirect\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .as_bytes(),
+            );
+        }
+    });
+    (base, requests)
+}
+
+#[laravel::test(app = app)]
+async fn webhook_deliveries_do_not_follow_redirects(app: Application) {
+    use std::sync::atomic::Ordering;
+
+    let (base, requests) = redirecting_receiver();
+    let endpoint =
+        fusion_stack::webhooks::register(&format!("{base}/hooks"), &["order.created"], None, None)
+            .await
+            .expect("the endpoint");
+
+    app.post("/v1/orders")
+        .api_version("2026-11-30.atlas")
+        .json(json!({ "data": { "type": "orders", "attributes": { "total_cents": 100, "currency": "usd" },
+            "relationships": { "customer": { "data": { "type": "customers", "id": "1" } } } } }))
+        .await
+        .assert_created();
+
+    let overview = app.get("/webhooks").await.json();
+    let delivery = overview["deliveries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|delivery| delivery["webhook_endpoint_id"] == json!(endpoint))
+        .cloned()
+        .expect("the endpoint's delivery");
+    assert_eq!(delivery["status"], "failed");
+    assert_eq!(delivery["response_status"], 307);
+    assert_eq!(
+        requests.load(Ordering::SeqCst),
+        1,
+        "the redirect was followed"
+    );
 }
 
 #[laravel::test]

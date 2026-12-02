@@ -55,6 +55,8 @@ final class WorkbenchServiceProvider extends ServiceProvider
         // the default 60. Rate limiting itself is tried with the sandbox key.
         config(['api.rate_limit.tiers.guest' => ['limit' => 1000, 'per_seconds' => 60]]);
         config(['api.openapi.error_codes' => [ErrorCode::class]]);
+        // The seeded webhook endpoints are the playground's own receiver, on 127.0.0.1.
+        config(['api.webhooks.allow_private_addresses' => true]);
 
         // laravel/mcp rejects browser requests from origins other than localhost and app.url. The
         // playground is reached through orb portals on their own hostnames, so its request console

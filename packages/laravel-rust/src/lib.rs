@@ -305,6 +305,17 @@ impl Config {
         self
     }
 
+    /// Whether webhooks may be delivered to addresses that are not on the public internet, such
+    /// as localhost and private networks (`api.webhooks.allow_private_addresses`, off). Endpoint
+    /// URLs often come from users, so turn it on only in development or to deliver to your own
+    /// internal services. Redirects are never followed.
+    #[cfg(feature = "database")]
+    #[must_use]
+    pub const fn webhook_private_addresses(mut self, allow: bool) -> Self {
+        self.webhooks.allow_private_addresses = allow;
+        self
+    }
+
     /// The queue connection and queue webhook deliveries go to (`api.webhooks.connection` and
     /// `api.webhooks.queue`), or `None` for the defaults.
     #[cfg(feature = "database")]

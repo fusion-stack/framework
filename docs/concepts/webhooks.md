@@ -191,6 +191,18 @@ After `webhooks.disable_after` deliveries in a row fail (5), the endpoint is dis
 
 The `sync` queue cannot delay jobs, so with it each delivery is tried only once.
 
+### Where deliveries may go
+
+An endpoint's URL often comes from a user, so a delivery must not reach what only your server can, such as `localhost`, a private network or a cloud metadata service:
+
+- A delivery is only sent to an address on the public internet. A URL whose host is, or resolves to, any other address fails with `The endpoint's host [...] is not on the public internet, so the webhook was not sent.`, and counts as a failed delivery.
+- The request connects only to the addresses that were checked, so a second DNS answer cannot move it.
+- Redirects are not followed: a `3xx` response is a failed delivery.
+
+To deliver to `localhost` in development, or to your own internal services, turn on `webhooks.allow_private_addresses` (`Config::webhook_private_addresses(true)` in Rust). Redirects stay off.
+
+`Http::fake()` answers before the check in PHP, so tests can use any URL. In Rust, `client::fake()` answers before a host name is checked, but a URL with a private IP address, such as `http://127.0.0.1/hooks`, is refused even when faked.
+
 ## Receiving webhooks
 
 Receivers should check the signature, so they know a request came from you and was not changed. It is an HMAC-SHA256 of `<timestamp>.<body>` with the endpoint's secret. Check it against the raw body, exactly as received: parsing and re-encoding the JSON changes it.

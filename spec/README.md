@@ -5,13 +5,14 @@ Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/lar
 | File | What it is |
 | --- | --- |
 | `error-codes.json` | Every error code with its HTTP status and title, and the code a bare status falls back to. |
+| `webhook-addresses.json` | IP addresses a webhook delivery may connect to, and those it must refuse unless private addresses are allowed. Each package tests its check against them. |
 | `conformance/*.yaml` | HTTP request and expected-response cases, one file per area. |
 | `conformance/conformance.test.ts` | The Vitest runner that sends the cases to a playground. |
 | `sync.ts` | Writes each package's copy of the files above. |
 
 ## Changing the format
 
-1. Edit the file here, never a package's copy. `npm run spec:sync` writes the copies (`packages/laravel/resources/error-codes.json`, `packages/laravel-rust/resources/error-codes.json` and `packages/sdk-ts/src/error-codes.ts`). Packages are split to their own repos, so they cannot read this folder. CI fails when a copy differs (`npm run spec:sync:check`).
+1. Edit the file here, never a package's copy. `npm run spec:sync` writes the copies (`packages/laravel/resources/error-codes.json`, `packages/laravel-rust/resources/error-codes.json`, `packages/sdk-ts/src/error-codes.ts`, and `webhook-addresses.json` under each server package's tests). Packages are split to their own repos, so they cannot read this folder. CI fails when a copy differs (`npm run spec:sync:check`).
 2. Add or change the conformance cases for the behavior.
 3. Change both packages in the same pull request, and run the cases against both playgrounds:
 
