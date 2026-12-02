@@ -54,13 +54,13 @@ Only `2xx` and `4xx` responses are stored. A `4xx` is replayed because the same 
 
 ## Scope
 
-Keys are scoped to the authenticated client, the method and the path, so two clients can never see each other's responses, even if they pick the same key. Requests without a client share one guest scope, so require authentication on endpoints where that matters.
+Keys are scoped to the authenticated client, the method and the path, so two clients can never see each other's responses, even if they pick the same key. A request without a client is a guest's, and its key is scoped to the address it came from, as guest rate limits are. Guests at one address share their keys, which is every guest when the API is behind a proxy it does not trust, and a guest's retry from another address runs again. Require authentication on endpoints where either matters.
 
 In PHP, a key belongs to whoever the request is from when it reaches the idempotency step. Laravel's `auth` middleware always runs before it, wherever it is listed. Your own authentication middleware does not, unless it is listed before the `fusion-stack` group: listed after, it signs the user in once the key has already been looked up as a guest's. The response is then not stored, so nobody else can be replayed it, but a retry runs again. List such middleware before the group, as in `->middleware([AuthenticateMember::class, 'fusion-stack'])`, or make it a guard and use `auth:`.
 
 In Rust, a user signed in through Laravel's own guards (the session guard, or `Authenticate::via`) is not a client, and the crate cannot tell such users apart. Their requests run without their key: nothing is stored or replayed, so a retry runs again. To give those users working idempotency, resolve them as clients with `Config::client_resolver`, which scopes their keys to them.
 
-The crate only sees a user who was signed in before the `FusionStack` middleware ran. Keys are looked up before a route's own middleware, so with `Authenticate` listed on a route inside the `FusionStack` group, responses are stored in the guest scope and a retry is replayed without the guard running. List `Authenticate` before `FusionStack`, as in `.middleware((Authenticate::via::<ApiKeys>(), api))`, or use a client resolver.
+The crate only sees a user who was signed in before the `FusionStack` middleware ran. Keys are looked up before a route's own middleware, so with `Authenticate` listed on a route inside the `FusionStack` group, responses are stored in the guest scope of the caller's address and a retry from there is replayed without the guard running. List `Authenticate` before `FusionStack`, as in `.middleware((Authenticate::via::<ApiKeys>(), api))`, or use a client resolver.
 
 ## Configuration
 

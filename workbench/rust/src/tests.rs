@@ -78,6 +78,33 @@ async fn errors_carry_their_code(app: Application) {
 }
 
 #[laravel::test(app = app)]
+async fn guests_at_different_addresses_do_not_share_a_key(app: Application) {
+    let body = json!({ "data": { "type": "customers", "attributes": {
+        "full_name": "Grace Hopper", "email": "grace@example.org",
+    } } });
+    let create = |ip: [u8; 4]| {
+        app.post("/v1/customers")
+            .with_ip(ip)
+            .api_version("2026-11-30.atlas")
+            .idempotency_key("create-grace")
+            .json(&body)
+    };
+    let first = create([203, 0, 113, 7]).await;
+    first.assert_created().assert_not_idempotent_replay();
+    // Someone else who sends the same key, path and body is not handed the first guest's
+    // response: their request runs, and finds the email taken.
+    create([198, 51, 100, 9])
+        .await
+        .assert_not_idempotent_replay()
+        .assert_unprocessable();
+    create([203, 0, 113, 7])
+        .await
+        .assert_created()
+        .assert_idempotent_replay()
+        .assert_json(first.json());
+}
+
+#[laravel::test(app = app)]
 async fn a_retry_with_the_same_key_is_replayed(app: Application) {
     let body = json!({ "data": { "type": "customers", "attributes": {
         "full_name": "Ada Lovelace", "email": "ada@example.org",

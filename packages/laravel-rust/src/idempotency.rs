@@ -4,10 +4,11 @@
 //! query and body), or it gets a 422 `idempotency_key_mismatch`. While the first request runs,
 //! retries get a 409 `idempotency_in_progress`.
 //!
-//! Keys are scoped to the API client, and requests without one share the `guest` scope. A user
+//! Keys are scoped to the API client. A request without one is a guest's, scoped to the address
+//! it came from, as guest rate limits are, so guests at one address share their keys. A user
 //! signed in through Laravel's own guards rather than as a client has no scope of their own, and
 //! the framework says only that someone is signed in, not who. Such a request runs without its
-//! key: it is neither replayed a response from the guest scope nor stored in it, so a retry runs
+//! key: it is neither replayed a response from a guest scope nor stored in one, so a retry runs
 //! again. This sees only a user signed in before the `FusionStack` middleware runs.
 
 use std::time::Duration;
@@ -81,7 +82,7 @@ where
     let client = request
         .extension::<Context>()
         .and_then(|context| context.client.as_ref());
-    // Someone is signed in, but not as a client: their response must not go in the guest scope,
+    // Someone is signed in, but not as a client: their response must not go in a guest scope,
     // and there is nothing else to scope the key to. The request runs without its key.
     if client.is_none() {
         match request.authenticated().await {
@@ -91,7 +92,7 @@ where
         }
     }
     let scope = client.map_or_else(
-        || "guest".to_owned(),
+        || format!("guest:{}", request.ip()),
         |client| format!("client:{}", client.idempotency_scope),
     );
     let store = match store(settings.store.as_deref()) {
