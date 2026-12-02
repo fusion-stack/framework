@@ -110,6 +110,17 @@
     - request: { method: GET, path: '/v1/orders?fields[orders]=reference,status&include=customer', headers: { Api-Version: 2026-11-30.atlas } }
       response: { status: 200, headers: { X-Response-Cache: hit } }
 
+# %FF is not valid UTF-8. A key that left the query, the path or the client out for such a request
+# would answer the second request with the first one's single order.
+- name: a query that is not valid UTF-8 still has its own entry
+  steps:
+    - request: { method: GET, path: '/v1/orders?page[size]=1&x=%FF', headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_read } }
+      response: { status: 200, json: { data: [{}] } }
+    - request: { method: GET, path: '/v1/orders?page[size]=2&x=%FF', headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_write } }
+      response: { status: 200, json: { data: [{}, {}] } }
+    - request: { method: GET, path: '/v1/orders?page[size]=2&x=%FF', headers: { Api-Version: 2026-11-30.atlas, Authorization: Bearer fs_test_playground_write } }
+      response: { status: 200, headers: { X-Response-Cache: hit }, json: { data: [{}, {}] } }
+
 - name: a write flushes the entries tagged with what it changed
   steps:
     - request: { method: GET, path: '/v1/orders?page[size]=3', headers: { Api-Version: 2026-11-30.atlas } }
