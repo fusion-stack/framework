@@ -120,6 +120,8 @@ route.middleware(RequiresScope::new("orders:read").describe("Read orders.")).gro
 
 :::
 
+In PHP, `#[RequiresScope]` on a parent class applies to the controllers that extend it, so a base controller can require a scope for all of them.
+
 For closures and routes without a controller, use the `scope` middleware: `->middleware('scope:reports:read,reports:export')`. In Rust every route uses `RequiresScope`, one per scope: `.middleware((RequiresScope::new("reports:read"), RequiresScope::new("reports:export")))`.
 
 A guest gets a `401 unauthenticated`. A client without the scope gets a `403` that names it:
