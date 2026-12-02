@@ -29,7 +29,7 @@ The TypeScript client sends a key with every mutating request and reuses it when
 | --- | --- |
 | The key is reused for a different request: another body, query or pinned version | `422 idempotency_key_mismatch`. Use a new key for each new request. |
 | A retry arrives while the first request is still running | `409 idempotency_in_progress`. Wait and retry. |
-| The first request failed with a `5xx` | Nothing is stored, so a retry runs the request again. |
+| The first request failed with a `5xx`, a `401` or a `429` | Nothing is stored, so a retry runs the request again. |
 
 ```json
 {
@@ -50,7 +50,7 @@ The TypeScript client sends a key with every mutating request and reuses it when
 }
 ```
 
-Only `2xx` and `4xx` responses are stored. A `4xx` is replayed because the same request would fail the same way again.
+Only `2xx` and `4xx` responses are stored. A `4xx` is replayed because the same request would fail the same way again. Two are not stored: a `429`, because the rate limit resets, and a `401`, because it is about the caller's credentials rather than the request, so a retry after signing in runs.
 
 ## Scope
 

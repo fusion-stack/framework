@@ -13,6 +13,10 @@ pub fn describe(config: Config) -> Config {
         .error_codes([std::sync::Arc::new(api::OrderNotCancellable) as _])
         .endpoint("GET /v1/cache-key", Endpoint::unnamed())
         .endpoint(
+            "POST /v1/whoami",
+            Endpoint::new("Who am I").description("The client the request is authenticated as."),
+        )
+        .endpoint(
             "GET /v1/customers",
             Endpoint::new("List customers").query(&api::customers()).collection(),
         )

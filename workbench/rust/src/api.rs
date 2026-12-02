@@ -1,6 +1,6 @@
 //! The playground's handlers, matching `workbench/php`'s controllers and routes.
 
-use fusion_stack::errors::{ApiError, ErrorCode};
+use fusion_stack::errors::{ApiError, ApiErrorCode, ErrorCode};
 use fusion_stack::query::{ApiQuery, Pagination};
 use fusion_stack::response_cache;
 use fusion_stack::webhooks::{self, Signer};
@@ -554,6 +554,19 @@ pub struct WebhookDelivery {
     pub response_status: Option<i64>,
     pub duration_ms: Option<i64>,
     pub error: Option<String>,
+}
+
+/// The request's client. The handler turns guests away itself, after the idempotency key is looked
+/// up, to show that a 401 is not stored: send it twice with one Idempotency-Key.
+pub async fn whoami(request: Request) -> laravel::Result<Json<Value>> {
+    let client = fusion_stack::auth::client(&request).ok_or_else(|| {
+        ApiError::new(
+            ApiErrorCode::Unauthenticated,
+            "Authenticate to use this endpoint.",
+        )
+        .into_error()
+    })?;
+    Ok(Json(json!({ "client": client.id })))
 }
 
 /// The response cache key for the request, and what it is made of, to see what a request

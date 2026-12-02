@@ -183,8 +183,9 @@ fn replay(
     Ok(Response::from_http(response))
 }
 
-/// Stores 2xx and 4xx responses. A 5xx or a 429 says nothing final about the request, so it is
-/// not stored and the client can retry it.
+/// Stores 2xx and 4xx responses. A 5xx, a 429 or a 401 says nothing final about the request, so
+/// it is not stored and the client can retry it: a 401 is about the caller's credentials, and a
+/// stored one would be replayed to them after they signed in.
 async fn remember(
     store: &Repository,
     key: &str,
@@ -197,7 +198,8 @@ async fn remember(
     // PHP checks scopes before it looks at the key, so a scope error is not kept either.
     let denied = laravel::context::get_hidden::<bool>(crate::auth::DENIED).unwrap_or(false);
     let storable = !denied
-        && ((200..300).contains(&status) || ((400..500).contains(&status) && status != 429));
+        && ((200..300).contains(&status)
+            || ((400..500).contains(&status) && status != 401 && status != 429));
     if !storable {
         return Response::from_http(http);
     }

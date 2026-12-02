@@ -144,6 +144,7 @@ fn configure() -> laravel::foundation::ApplicationBuilder {
             routing.api(move |route| {
                 route.prefix("/v1").middleware(api).group(|route| {
                     route.get("/cache-key", api::cache_key);
+                    route.post("/whoami", api::whoami);
                     route
                         .get("/customers", api::customers_index)
                         .middleware(CacheControl::new("private, max-age=10"));

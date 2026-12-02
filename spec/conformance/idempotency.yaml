@@ -39,6 +39,15 @@
         headers: { Idempotent-Replayed: 'true' }
         json: { errors: { $each: { code: validation_failed } } }
 
+# POST /v1/whoami turns a guest away in its handler, so its 401 is made after the key is looked up.
+# A stored 401 would be replayed to the caller after they signed in.
+- name: a 401 is not stored, so the request can be retried
+  steps:
+    - request: { method: POST, path: /v1/whoami, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-unauthenticated }, json: {} }
+      response: { status: 401, headers: { Idempotent-Replayed: $absent }, json: { errors: [{ code: unauthenticated }] } }
+    - request: { method: POST, path: /v1/whoami, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-unauthenticated }, json: {} }
+      response: { status: 401, headers: { Idempotent-Replayed: $absent }, json: { errors: [{ code: unauthenticated }] } }
+
 - name: a key reused for a different request is rejected
   steps:
     - request: { method: POST, path: /v1/orders, headers: { Api-Version: 2026-11-30.atlas, Idempotency-Key: conformance-reused-key }, json: {} }

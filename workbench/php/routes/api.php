@@ -1,5 +1,6 @@
 <?php
 
+use FusionStack\Laravel\Auth\ApiClient;
 use FusionStack\Laravel\Caching\CacheKey;
 use FusionStack\Laravel\Http\ApiResponse;
 use FusionStack\Laravel\OpenApi\Changelog;
@@ -11,6 +12,7 @@ use FusionStack\Laravel\Webhooks\Signer;
 use FusionStack\Laravel\Webhooks\WebhookDelivery;
 use FusionStack\Laravel\Webhooks\WebhookEndpoint;
 use FusionStack\Mcp\McpResource;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +80,12 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
 
     // The cache key for this request: try reordering include, fields or query parameters.
     Route::get('cache-key', fn (Request $request) => ['key' => (string) CacheKey::for($request), 'parts' => CacheKey::for($request)->parts()]);
+
+    // The request's client. The route turns guests away itself, after the idempotency key is looked
+    // up, to show that a 401 is not stored: send it twice with one Idempotency-Key.
+    Route::post('whoami', #[Endpoint('Who am I', 'The client the request is authenticated as.')] fn (Request $request) => [
+        'client' => (ApiClient::current($request) ?? throw new AuthenticationException('Authenticate to use this endpoint.'))->id,
+    ])->name('whoami');
 
     // Reference data for MCP clients to load once: see php artisan api:mcp:list.
     Route::get('order-statuses', #[McpResource] #[Endpoint('Order statuses', 'Every status an order can have, in fulfilment order, and what it means.')] fn () => [
