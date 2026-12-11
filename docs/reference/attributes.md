@@ -68,6 +68,7 @@ final class OrderResource extends JsonApiResource
 | `description` | What the field means. |
 | `example` | An example value, used in request examples. For fields that are not columns, such as accessors, it also sets the type. |
 | `values` | What each allowed value means. It also limits the field to those values in the schema. |
+| `nullable` | Whether the field can also be null, such as an accessor that returns null until a file is ready. Nullable columns are already marked nullable. |
 
 What a field is depends on the class:
 
@@ -77,7 +78,7 @@ What a field is depends on the class:
 | A form request | A rule key, or the attribute or relationship name alone for JSON:API bodies: `total` for `data.attributes.total`. |
 | An `ApiQuery` | A filter. |
 
-Resources and form requests can also return descriptions from a `describe()` method, whose entries win over the attributes. Each entry is a description, or an array with `description`, `example` and `values`:
+Resources and form requests can also return descriptions from a `describe()` method, whose entries win over the attributes. Each entry is a description, or an array with `description`, `example`, `values` and `nullable`:
 
 ```php
 public function describe(): array

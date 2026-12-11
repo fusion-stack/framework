@@ -108,9 +108,18 @@ final class OpenApiTag extends Model
 #[Describe('labels', example: ['urgent'])]
 #[Describe('slug', example: 'urgent')]
 #[Describe('settings', example: ['colour' => 'red'])]
+#[Describe('thumbnail_url', example: 'https://example.com/tag.png', nullable: true)]
 final class OpenApiTagResource extends JsonApiResource
 {
-    public array $attributes = ['labels', 'slug', 'settings'];
+    public array $attributes = ['labels', 'slug', 'settings', 'thumbnail_url', 'uses'];
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function describe(): array
+    {
+        return ['uses' => ['example' => 3, 'nullable' => true]];
+    }
 }
 
 final class OpenApiTagController
@@ -413,5 +422,8 @@ it('types JSON casts and fields that are not columns by their example', function
     // A JSON cast on a text column is not a string.
     expect($attributes['labels'])->toBe(['examples' => [['urgent']], 'type' => 'array', 'items' => ['type' => 'string']])
         ->and($attributes['slug'])->toBe(['examples' => ['urgent'], 'type' => 'string'])
-        ->and($attributes['settings'])->toBe(['examples' => [['colour' => 'red']], 'type' => 'object']);
+        ->and($attributes['settings'])->toBe(['examples' => [['colour' => 'red']], 'type' => 'object'])
+        // Fields that are not columns can be nullable, from the attribute or describe().
+        ->and($attributes['thumbnail_url'])->toBe(['examples' => ['https://example.com/tag.png'], 'type' => ['string', 'null']])
+        ->and($attributes['uses'])->toBe(['examples' => [3], 'type' => ['integer', 'null']]);
 });

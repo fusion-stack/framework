@@ -32,12 +32,14 @@ final readonly class Describe
     /**
      * @param  mixed  $example  An example value; null for none. Request examples use it.
      * @param  array<array-key, string>  $values  What each allowed value means, such as ['paid' => 'Paid, not yet shipped']. Also limits the field to these values.
+     * @param  bool  $nullable  Whether the field can also be null, for fields that are not nullable columns.
      */
     public function __construct(
         public string $field,
         public ?string $description = null,
         public mixed $example = null,
         public array $values = [],
+        public bool $nullable = false,
     ) {}
 
     /**
@@ -67,6 +69,7 @@ final readonly class Describe
                     is_string($value['description'] ?? null) ? $value['description'] : null,
                     $value['example'] ?? null,
                     is_array($value['values'] ?? null) ? array_filter($value['values'], is_string(...)) : [],
+                    ($value['nullable'] ?? false) === true,
                 ),
                 default => null,
             };
@@ -80,7 +83,7 @@ final readonly class Describe
     }
 
     /**
-     * The field's schema with this description, example and allowed values.
+     * The field's schema with this description, example, allowed values and nullability.
      *
      * @param  array<array-key, mixed>  $schema
      * @return array<array-key, mixed>
@@ -101,6 +104,10 @@ final readonly class Describe
             $integers = ($schema['type'] ?? null) === 'integer' || (is_array($schema['type'] ?? null) && in_array('integer', $schema['type'], true));
             $schema['enum'] ??= array_map(fn (int|string $value): int|string => $integers ? (int) $value : (string) $value, array_keys($this->values));
             $schema['x-enumDescriptions'] = array_combine(array_map(strval(...), array_keys($this->values)), $this->values);
+        }
+
+        if ($this->nullable && is_string($schema['type'] ?? null)) {
+            $schema['type'] = [$schema['type'], 'null'];
         }
 
         return $schema;
