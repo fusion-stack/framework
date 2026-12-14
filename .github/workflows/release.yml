@@ -2,9 +2,14 @@ name: Release
 
 # Runs when a vX.Y.Z tag made by bin/release is pushed: checks the versions match the tag, runs
 # CI, then tags the split repos (Packagist picks the tags up), publishes the npm packages with
-# provenance and publishes fusion-stack-laravel-rust to crates.io. Needs SPLIT_TOKEN (see split.yml). npm authenticates by trusted publishing: each
-# package trusts this workflow (release.yml) in its npm settings. A package's very first publish
-# needs an NPM_TOKEN secret instead, as npm can only trust a workflow for a package that exists.
+# provenance and publishes fusion-stack-laravel-rust to crates.io. Once all three succeed, it
+# creates the tag's GitHub Release with notes generated from the merged pull requests; edit them
+# on GitHub afterwards. Do not create the Release on GitHub yourself: that tags `main` without the
+# version commit bin/release makes.
+#
+# Needs SPLIT_TOKEN (see split.yml). npm authenticates by trusted publishing: each package trusts
+# this workflow (release.yml) in its npm settings. A package's very first publish needs an
+# NPM_TOKEN secret instead, as npm can only trust a workflow for a package that exists.
 # crates.io works the same way: the crate trusts this workflow, and its first publish needs a
 # CARGO_REGISTRY_TOKEN secret.
 
@@ -83,3 +88,15 @@ jobs:
       - run: cargo publish -p fusion-stack-laravel-rust --locked
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+
+  github-release:
+    name: GitHub Release
+    needs: [split, npm, crates]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Pre-releases, such as 0.2.0-beta.1, are marked as such so the latest stable one stays Latest.
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
+        env:
+          GH_TOKEN: ${{ github.token }}

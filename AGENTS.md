@@ -36,7 +36,7 @@ Run from the repository root.
 
 ## Releases
 
-`bin/release X.Y.Z` (on a clean `main`) sets every npm package to the version, moves the constraints in the starters, docs and `bin/starter-install` to its minor, then commits and tags `vX.Y.Z`; `git push origin main vX.Y.Z` runs `.github/workflows/release.yml`, which checks the versions, runs CI, tags the split repos and publishes to npm. `.github/workflows/split.yml` pushes `packages/laravel`, `packages/mcp`, `packages/starter` and `packages/starter-nuxt` to their read-only repos on every push to `main`, with `bin/split` (`git subtree split`). When a new file pins a package version, add it to `bin/release`.
+`bin/release X.Y.Z` (on a clean `main`) sets every npm package to the version, moves the constraints in the starters, docs and `bin/starter-install` to its minor, then commits and tags `vX.Y.Z`; `git push origin main vX.Y.Z` runs `.github/workflows/release.yml`, which checks the versions, runs CI, tags the split repos, publishes to npm and crates.io, then creates the GitHub Release. Never create a Release on GitHub by hand: it tags `main` without the version commit, and the workflow fails. `.github/workflows/split.yml` pushes `packages/laravel`, `packages/mcp`, `packages/starter` and `packages/starter-nuxt` to their read-only repos on every push to `main`, with `bin/split` (`git subtree split`). When a new file pins a package version, add it to `bin/release`.
 
 ## Amp orbs
 
