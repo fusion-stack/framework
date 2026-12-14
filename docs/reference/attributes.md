@@ -68,7 +68,7 @@ final class OrderResource extends JsonApiResource
 | `description` | What the field means. |
 | `example` | An example value, used in request examples. For fields that are not columns, such as accessors, it also sets the type. |
 | `values` | What each allowed value means. It also limits the field to those values in the schema. |
-| `nullable` | Whether the field can also be null, such as an accessor that returns null until a file is ready. Nullable columns are already marked nullable. |
+| `nullable` | Whether a resource attribute can also be null, such as an accessor that returns null until a file is ready. It needs a type, from an `example` or a column, and nullable columns are already marked nullable. Form requests and relationships ignore it: a request field is nullable by its `nullable` rule, and a to-one relationship's `data` already allows null. |
 
 What a field is depends on the class:
 

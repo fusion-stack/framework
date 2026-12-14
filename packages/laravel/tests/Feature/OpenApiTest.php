@@ -109,9 +109,12 @@ final class OpenApiTag extends Model
 #[Describe('slug', example: 'urgent')]
 #[Describe('settings', example: ['colour' => 'red'])]
 #[Describe('thumbnail_url', example: 'https://example.com/tag.png', nullable: true)]
+#[Describe('owner', nullable: true)]
 final class OpenApiTagResource extends JsonApiResource
 {
     public array $attributes = ['labels', 'slug', 'settings', 'thumbnail_url', 'uses'];
+
+    public array $relationships = ['owner'];
 
     /**
      * @return array<string, mixed>
@@ -122,10 +125,25 @@ final class OpenApiTagResource extends JsonApiResource
     }
 }
 
+#[Describe('uses', example: 3, nullable: true)]
+final class OpenApiStoreTagRequest extends ApiRequest
+{
+    public function rules(): array
+    {
+        return ['data.attributes.uses' => ['required', 'integer', 'min:1']];
+    }
+}
+
 final class OpenApiTagController
 {
     #[Endpoint('Get a tag', resource: OpenApiTagResource::class)]
     public function show(string $id): OpenApiTagResource
+    {
+        return new OpenApiTagResource(new OpenApiTag);
+    }
+
+    #[Endpoint('Create a tag', resource: OpenApiTagResource::class)]
+    public function store(OpenApiStoreTagRequest $request): OpenApiTagResource
     {
         return new OpenApiTagResource(new OpenApiTag);
     }
@@ -415,9 +433,12 @@ it('types JSON casts and fields that are not columns by their example', function
     });
     Relation::morphMap(['open_api_tags' => OpenApiTag::class]);
     Route::middleware('fusion-stack')->get('tags/{id}', [OpenApiTagController::class, 'show']);
+    Route::middleware('fusion-stack')->post('tags', [OpenApiTagController::class, 'store']);
 
-    $schema = openApi('2026-06-01')['components']['schemas'];
-    $attributes = array_values(array_filter($schema, fn (array $s): bool => isset($s['properties']['attributes']['properties']['labels'])))[0]['properties']['attributes']['properties'];
+    $document = openApi('2026-06-01');
+    $resource = array_values(array_filter($document['components']['schemas'], fn (array $s): bool => isset($s['properties']['attributes']['properties']['labels'])))[0]['properties'];
+    $attributes = $resource['attributes']['properties'];
+    $body = $document['paths']['/tags']['post']['requestBody']['content']['application/vnd.api+json']['schema']['properties']['data']['properties']['attributes']['properties'];
 
     // A JSON cast on a text column is not a string.
     expect($attributes['labels'])->toBe(['examples' => [['urgent']], 'type' => 'array', 'items' => ['type' => 'string']])
@@ -425,5 +446,8 @@ it('types JSON casts and fields that are not columns by their example', function
         ->and($attributes['settings'])->toBe(['examples' => [['colour' => 'red']], 'type' => 'object'])
         // Fields that are not columns can be nullable, from the attribute or describe().
         ->and($attributes['thumbnail_url'])->toBe(['examples' => ['https://example.com/tag.png'], 'type' => ['string', 'null']])
-        ->and($attributes['uses'])->toBe(['examples' => [3], 'type' => ['integer', 'null']]);
+        ->and($attributes['uses'])->toBe(['examples' => [3], 'type' => ['integer', 'null']])
+        // Request bodies follow their rules, and a relationship object is never null.
+        ->and($body['uses']['type'])->toBe('integer')
+        ->and($resource['relationships']['properties']['owner']['type'])->toBe('object');
 });
