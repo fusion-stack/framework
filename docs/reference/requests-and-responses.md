@@ -52,6 +52,22 @@ final class StoreOrderRequest extends ApiRequest
 
 A failed rule is a `422 validation_failed` with one [error](./errors) per message, each pointing at its field, such as `/data/attributes/total_cents`.
 
+On a GET or HEAD endpoint, which has no body, the rules describe query parameters. The API reference lists each field as a parameter (`filter.status` as `filter[status]`) rather than a request body, and its errors name the parameter with `source.parameter`. A field whose rules include `array` arrives comma-separated, `types=orders,customers`, and is split into a list before validation:
+
+```php
+final class SearchRequest extends ApiRequest
+{
+    public function rules(): array
+    {
+        return [
+            'q' => ['required', 'string', 'max:100'],
+            'types' => ['sometimes', 'array'],
+            'types.*' => ['in:orders,customers'],
+        ];
+    }
+}
+```
+
 | Method | What it returns |
 | --- | --- |
 | `version()` | The `ApiVersion` the client is pinned to, or `null` while versioning is off. |

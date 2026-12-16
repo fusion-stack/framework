@@ -42,6 +42,7 @@ The tool's input schema comes from the endpoint's OpenAPI operation:
 - Path parameters become top-level arguments, such as `order`.
 - The query becomes nested arguments: `include`, `fields`, `filter`, `sort` and `page`, limited to what the endpoint's `ApiQuery` allows. `filter[status][in]` is `filter.status.in`.
 - The request body, from the form request's rules and `#[Describe]` descriptions, is `body`.
+- On a GET endpoint, the form request's rules are query parameters instead, so each becomes an argument of its own, such as `q`. A list argument is sent comma-separated.
 
 So a client calling `list_orders` sends:
 
