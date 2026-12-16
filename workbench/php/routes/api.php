@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Workbench\App\Http\Controllers\CustomerController;
 use Workbench\App\Http\Controllers\OrderController;
+use Workbench\App\Http\Requests\OrderTotalsRequest;
 use Workbench\App\Http\Requests\ResendConfirmationRequest;
 use Workbench\App\Http\Resources\OrderResource;
 use Workbench\App\Models\Customer;
@@ -99,6 +100,14 @@ Route::prefix('v1')->middleware('fusion-stack')->group(function (): void {
 
     Route::get('orders', [OrderController::class, 'index']);
     Route::post('orders', [OrderController::class, 'store']);
+    // A GET action endpoint whose ApiRequest rules are query parameters: ?statuses=paid,shipped&min_total_cents=1000.
+    Route::get('order-totals', #[Endpoint('Order totals', 'The number and total of orders matching the query parameters.')] function (OrderTotalsRequest $request) {
+        $orders = Order::query()
+            ->when($request->validated('statuses'), fn ($query, array $statuses) => $query->whereIn('status', $statuses))
+            ->where('total_cents', '>=', $request->validated('min_total_cents', 0));
+
+        return ['count' => $orders->count(), 'total_cents' => (int) $orders->sum('total_cents')];
+    })->name('order-totals');
     Route::get('orders/{order}', [OrderController::class, 'show']);
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
     // A plain action endpoint: ApiRequest validation and ApiResponse helpers.

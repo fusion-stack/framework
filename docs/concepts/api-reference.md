@@ -10,7 +10,7 @@ Fusion Stack writes an [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) docum
 | `#[Endpoint]` on an action | Its summary, description and tags |
 | The returned `JsonApiResource` | The response's attributes and relationships, typed from the database columns and the model's casts |
 | The action's `ApiQuery` | `include`, `fields`, `filter`, `sort` and `page`, as the query allows |
-| The form request's rules | The request body |
+| The form request's rules | The request body, or on a GET endpoint its query parameters |
 | `#[RequiresScope]` | The scopes each endpoint needs |
 | Error code enums with `#[Description]` | Every error code clients may get |
 | The model's factory | Examples |

@@ -547,14 +547,17 @@ fn source(field: &str, request: &Request) -> Map<String, Value> {
     let mut segments: Vec<&str> = field.split('.').collect();
     let mut source = Map::new();
 
-    let in_query = request.uri().query().is_some_and(|query| {
-        query.split('&').any(|pair| {
-            let key = pair.split('=').next().unwrap_or_default();
-            key == segments[0]
-                || key.starts_with(&format!("{}[", segments[0]))
-                || key.starts_with(&format!("{}%5B", segments[0]))
-        })
-    });
+    // A GET or HEAD request has no body, so each field is a query parameter, even one left out.
+    let bodiless = matches!(request.method().as_str(), "GET" | "HEAD");
+    let in_query = bodiless
+        || request.uri().query().is_some_and(|query| {
+            query.split('&').any(|pair| {
+                let key = pair.split('=').next().unwrap_or_default();
+                key == segments[0]
+                    || key.starts_with(&format!("{}[", segments[0]))
+                    || key.starts_with(&format!("{}%5B", segments[0]))
+            })
+        });
     if in_query {
         let first = segments.remove(0);
         let rest: String = segments
@@ -629,6 +632,33 @@ mod tests {
             "Idempotency key reused"
         );
         assert_eq!(title(ApiErrorCode::HttpError, 418), "I'm a teapot");
+    }
+
+    fn request(method: &str, uri: &str) -> Request {
+        let mut http = laravel::axum::http::Request::new(laravel::axum::body::Body::empty());
+        *http.method_mut() = method.parse().unwrap();
+        *http.uri_mut() = uri.parse().unwrap();
+        Request::from_http(http)
+    }
+
+    #[test]
+    fn fields_of_a_bodiless_request_are_query_parameters() {
+        // A required field left out of the query string still points at a parameter on GET.
+        assert_eq!(
+            source("statuses.1", &request("GET", "/v1/order-totals"))["parameter"],
+            "statuses[1]"
+        );
+        assert_eq!(
+            source("filter.status", &request("HEAD", "/v1/orders"))["parameter"],
+            "filter[status]"
+        );
+        assert_eq!(
+            source(
+                "email",
+                &request("POST", "/v1/orders/1/resend-confirmation")
+            )["pointer"],
+            "/email"
+        );
     }
 
     #[test]
