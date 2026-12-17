@@ -1,0 +1,2 @@
+# `go build` here writes the playground binary, named after the module.
+/go

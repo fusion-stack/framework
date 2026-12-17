@@ -1,6 +1,6 @@
 # fusion-stack/laravel-go
 
-[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs and one JSON:API error format. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
+[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, and JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
 
 > Early work, developed in [`fusion-stack/framework`](https://github.com/fusion-stack/framework). It needs Go 1.27 and Laravel Go 0.4.
 
@@ -55,9 +55,34 @@ var renameCustomerName = fusionstack.VersionChange{
 
 The `document` package reads and rewrites JSON without reordering keys or reformatting numbers.
 
+## Queries
+
+Describe each resource type once, in `Config.Resources`: its table, attributes and relationships. An `ApiQuery` then answers a list or show route with JSON:API `include`, `fields`, `filter`, `sort` and `page` parameters, rejecting anything it does not allow with an `invalid_query_parameter` or `invalid_page` error that names the parameter:
+
+```go
+cfg.Resources = []*fusionstack.Resource{
+	fusionstack.NewResource("orders", "orders").
+		Attribute("reference", fusionstack.String).
+		Attribute("total_cents", fusionstack.Integer).
+		Attribute("created_at", fusionstack.Timestamp).Nullable().
+		BelongsTo("customer", "customers", "customer_id"),
+	// customers …
+}
+
+var orders = fusionstack.NewQuery("orders").
+	Includes("customer").
+	Filter("total_cents", "gte", "lte").
+	Sorts("created_at", "total_cents")
+
+func ordersIndex(r *web.Request) *web.Response { return orders.Paginate(r) }
+func ordersShow(r *web.Request) *web.Response  { return orders.Find(r, r.PathValue("order")) }
+```
+
+Lists use cursor pagination, newest first, unless the query calls `Offset(true)` for numbered pages with a total. `Scope` narrows a query for one route, and `FilterFunc` adds a filter of your own. Older versions filter, sort and select by their own field names: the package learns them from each change's `TransformRequest`.
+
 ## Not yet in this package
 
-Request transforms, query parameters, HTTP and response caching, idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+Upgrading request bodies for older versions, HTTP and response caching, idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 
