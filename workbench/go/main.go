@@ -62,10 +62,14 @@ func options() laravel.Options {
 					route.Post("/customers", customersStore)
 					route.Get("/customers/{customer}", customersShow)
 					route.Get("/customers/{customer}/orders", customerOrders)
-					route.Get("/orders", ordersIndex)
+					// Orders include their customer, so customer changes flush these too.
+					route.Get("/orders", ordersIndex).
+						Middleware(fusionstack.CacheResponse{TTL: time.Minute, Tags: []string{"orders", "customers"}})
 					route.Post("/orders", ordersStore)
 					route.Get("/order-statuses", orderStatuses)
-					route.Get("/orders/{order}", ordersShow).Middleware(fusionstack.CacheControl("private, max-age=30"))
+					route.Get("/orders/{order}", ordersShow).Middleware(
+						fusionstack.CacheControl("private, max-age=30"),
+						fusionstack.CacheResponse{TTL: time.Minute, Tags: []string{"orders:{order}", "customers"}})
 					route.Post("/orders/{order}/resend-confirmation", resendConfirmation)
 					route.Get("/orders/{order}/summary", orderSummary)
 					route.Get("/orders/{order}/receipt", orderReceipt)
@@ -325,6 +329,11 @@ func customersStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	// The PHP playground's models flush their tags when they are saved.
+	if err := fusionstack.FlushResponses(r, "customers", fmt.Sprintf("customers:%d", id)); err != nil {
+		return web.Fail(err)
+	}
+
 	return created(customers.Find(r, id))
 }
 
@@ -364,6 +373,10 @@ func ordersStore(r *web.Request) *web.Response {
 		"created_at": now, "updated_at": now,
 	})
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := fusionstack.FlushResponses(r, "orders", fmt.Sprintf("orders:%d", id)); err != nil {
 		return web.Fail(err)
 	}
 

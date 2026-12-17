@@ -60,6 +60,8 @@ type Config struct {
 	MaxIncludeDepth int
 	// HTTPCache sets the Cache-Control, ETag and Vary of GET responses.
 	HTTPCache HTTPCache
+	// ResponseCache keeps the responses of routes with CacheResponse.
+	ResponseCache ResponseCache
 }
 
 func (c *Config) resource(kind string) *Resource {
@@ -83,7 +85,8 @@ type FusionStack struct {
 func New(configure ...func(cfg *Config)) *FusionStack {
 	cfg := Config{
 		RequestIDs: true, ErrorPaths: []string{"*"}, PageSize: 25, MaxPageSize: 100, MaxIncludeDepth: 3,
-		HTTPCache: HTTPCache{ETags: true, CacheControl: "private, no-cache", Vary: []string{VersionHeader, "Authorization", "Accept"}},
+		HTTPCache:     HTTPCache{ETags: true, CacheControl: "private, no-cache", Vary: []string{VersionHeader, "Authorization", "Accept"}},
+		ResponseCache: ResponseCache{Enabled: true},
 	}
 	for _, change := range configure {
 		change(&cfg)

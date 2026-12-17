@@ -1,6 +1,6 @@
 # fusion-stack/laravel-go
 
-[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, and JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
+[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, and HTTP and response caching. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
 
 > Early work, developed in [`fusion-stack/framework`](https://github.com/fusion-stack/framework). It needs Go 1.27 and Laravel Go 0.4.
 
@@ -83,9 +83,27 @@ func ordersShow(r *web.Request) *web.Response  { return orders.Find(r, r.PathVal
 
 Lists use cursor pagination, newest first, unless the query calls `Offset(true)` for numbered pages with a total. `Scope` narrows a query for one route, and `FilterFunc` adds a filter of your own. Older versions filter, sort and select by their own field names: the package learns them from each change's `TransformRequest`.
 
+## Caching
+
+GET and HEAD responses carry `Vary`, and successful GETs a `Cache-Control` and a weak `ETag` that differs per version. An `If-None-Match` that matches gets a `304` without a body. `HTTPCache` in the config changes the defaults, and `CacheControl` sets one route's own:
+
+```go
+route.Get("/customers", customersIndex).Middleware(fusionstack.CacheControl("private, max-age=10"))
+```
+
+`CacheResponse` keeps a route's successful responses in a Laravel cache store, shared by every version and answered with `X-Response-Cache: hit`. Tags may name route parameters, and `FlushResponses` drops every entry with one of its tags:
+
+```go
+route.Get("/orders/{order}", ordersShow).
+	Middleware(fusionstack.CacheResponse{TTL: time.Minute, Tags: []string{"orders:{order}", "customers"}})
+
+// After order 5 changes:
+fusionstack.FlushResponses(r, "orders", "orders:5")
+```
+
 ## Not yet in this package
 
-HTTP and response caching, idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+Idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 
