@@ -60,9 +60,14 @@ func validRequestID(id string) bool {
 // crockford is the alphabet of ULIDs, Crockford's base 32, in lowercase.
 const crockford = "0123456789abcdefghjkmnpqrstvwxyz"
 
-// newRequestID returns req_ and a lowercase ULID: a 48-bit millisecond timestamp and 80 random
-// bits, as 26 base 32 digits.
+// newRequestID returns req_ and a lowercase ULID.
 func newRequestID() string {
+	return "req_" + newULID()
+}
+
+// newULID returns a lowercase ULID: a 48-bit millisecond timestamp and 80 random bits, as 26
+// base 32 digits.
+func newULID() string {
 	var ulid [16]byte
 	binary.BigEndian.PutUint64(ulid[:8], uint64(time.Now().UnixMilli())<<16)
 	rand.Read(ulid[6:])
@@ -76,5 +81,5 @@ func newRequestID() string {
 		hi >>= 5
 	}
 
-	return "req_" + string(digits[:])
+	return string(digits[:])
 }

@@ -4,14 +4,20 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
@@ -34,6 +40,8 @@ func options() laravel.Options {
 		cfg.Resources = resources()
 		// The seeded keys are test keys with fixed values, which work wherever the playground runs.
 		cfg.TestKeysInProduction = true
+		// The seeded webhook endpoints are the playground's own receiver, on localhost.
+		cfg.Webhooks.AllowPrivateAddresses = true
 		// Conformance runs and the request console send many guest requests from one address, so
 		// guests get more than the default 60. Rate limiting itself is tried with the sandbox key.
 		cfg.RateLimit.Tiers["guest"] = fusionstack.Tier{Limit: 1000, Per: time.Minute}
@@ -62,6 +70,11 @@ func options() laravel.Options {
 			Health: "/up",
 			// The PHP playground serves its API at /v1, not /api/v1.
 			APIPrefix: "/v1",
+			// The playground's webhook receiver, and what it accepted.
+			Bare: func(route *routing.Router, _ *config.Config) {
+				route.Post("/webhooks/receiver/{endpoint}", webhookReceiver)
+				route.Get("/webhooks", webhooksOverview)
+			},
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Middleware(stack).Group(func(route *routing.Router) {
 					route.Post("/whoami", whoami)
@@ -262,6 +275,24 @@ func seed(ctx context.Context) error {
 		}
 	}
 
+	// Endpoints on the playground's own receiver (/webhooks/receiver/{endpoint}), which checks
+	// signatures. The queue is sync, so creating or cancelling an order delivers straight away.
+	// They use localhost, the host Laravel trusts by default (APP_URL), not 127.0.0.1.
+	base := "http://localhost:" + cmp.Or(os.Getenv("SERVER_PORT"), "8020")
+	for i, endpoint := range []struct {
+		events               []string
+		version, description string
+	}{
+		{[]string{"order.*"}, "2026-11-30.atlas", "Latest version, every order event"},
+		{[]string{"order.cancelled"}, "2026-06-01", "Pinned to 2026-06-01, cancellations only"},
+	} {
+		// The tables are fresh, so the endpoints are 1 and 2.
+		url := fmt.Sprintf("%s/webhooks/receiver/%d", base, i+1)
+		if _, err := fusionstack.RegisterWebhookEndpoint(ctx, url, endpoint.events, endpoint.version, endpoint.description); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -405,6 +436,9 @@ func ordersStore(r *web.Request) *web.Response {
 	if err := fusionstack.FlushResponses(r, "orders", fmt.Sprintf("orders:%d", id)); err != nil {
 		return web.Fail(err)
 	}
+	if err := orderEvent(r, "order.created", id); err != nil {
+		return web.Fail(err)
+	}
 
 	return created(orders.Find(r, id))
 }
@@ -440,11 +474,107 @@ func ordersCancel(r *web.Request) *web.Response {
 	if err == nil {
 		err = fusionstack.FlushResponses(r, "orders", fmt.Sprintf("orders:%d", o.ID))
 	}
+	if err == nil {
+		err = orderEvent(r, "order.cancelled", o.ID)
+	}
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return orders.Find(r, o.ID)
+}
+
+// orderEvent sends a webhook event carrying the order and its customer.
+func orderEvent(r *web.Request, kind string, id int64) error {
+	doc, err := orders.Document(r, id, "customer")
+	if err != nil {
+		return err
+	}
+	_, err = fusionstack.WebhookEvent{Type: kind, Document: doc}.Dispatch(r)
+
+	return err
+}
+
+// webhookReceiver checks a delivery's signature and keeps the latest 20 it accepted.
+func webhookReceiver(r *web.Request) *web.Response {
+	endpoint, _ := strconv.ParseInt(r.PathValue("endpoint"), 10, 64)
+	secret, err := fusionstack.WebhookSecret(r, endpoint)
+	if err != nil {
+		return web.Fail(err)
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !fusionstack.VerifyWebhook(string(body), r.Header.Get(fusionstack.WebhookSignatureHeader), secret, 5*time.Minute, time.Now()) {
+		return web.JSON(document.NewObject("message", "Invalid signature.")).WithStatus(http.StatusBadRequest)
+	}
+	decoded, _ := document.Decode(body)
+	received, _, err := cache.Get[[]json.RawMessage](r, "playground.webhooks")
+	if err != nil {
+		return web.Fail(err)
+	}
+	entry, err := document.Encode(document.NewObject("endpoint", endpoint, "webhook_id", r.Header.Get("Webhook-Id"), "body", decoded))
+	if err != nil {
+		return web.Fail(err)
+	}
+	received = append([]json.RawMessage{entry}, received[:min(len(received), 19)]...)
+	if err := cache.Put(r, "playground.webhooks", received, 3650*24*time.Hour); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.NoContent()
+}
+
+type webhookEndpoint struct {
+	ID                  int64           `db:"id" json:"id"`
+	URL                 string          `db:"url" json:"url"`
+	Description         *string         `db:"description" json:"description"`
+	EventsText          string          `db:"events" json:"-"`
+	Events              json.RawMessage `db:"-" json:"events"`
+	Version             *string         `db:"version" json:"version"`
+	Active              bool            `db:"active" json:"active"`
+	ConsecutiveFailures int64           `db:"consecutive_failures" json:"consecutive_failures"`
+}
+
+// webhooksOverview returns the webhook endpoints, their latest deliveries, and what the receiver
+// accepted.
+func webhooksOverview(r *web.Request) *web.Response {
+	endpoints, err := db.Table("webhook_endpoints").
+		Select("id", "url", "description", "events", "version", "active", "consecutive_failures").
+		OrderBy("id").Get[webhookEndpoint](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	for i := range endpoints {
+		endpoints[i].Events = json.RawMessage(endpoints[i].EventsText)
+	}
+	deliveries, err := db.Table("webhook_deliveries").
+		Select("id", "event_id", "event_type", "webhook_endpoint_id", "status", "attempts", "response_status", "duration_ms", "error").
+		OrderByDesc("id").Limit(10).Get[struct {
+		ID                int64   `db:"id" json:"id"`
+		EventID           string  `db:"event_id" json:"event_id"`
+		EventType         string  `db:"event_type" json:"event_type"`
+		WebhookEndpointID int64   `db:"webhook_endpoint_id" json:"webhook_endpoint_id"`
+		Status            string  `db:"status" json:"status"`
+		Attempts          int64   `db:"attempts" json:"attempts"`
+		ResponseStatus    *int64  `db:"response_status" json:"response_status"`
+		DurationMS        *int64  `db:"duration_ms" json:"duration_ms"`
+		Error             *string `db:"error" json:"error"`
+	}](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	received, _, err := cache.Get[[]json.RawMessage](r, "playground.webhooks")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if received == nil {
+		received = []json.RawMessage{}
+	}
+
+	return web.JSON(map[string]any{"endpoints": endpoints, "deliveries": deliveries, "received": received})
 }
 
 // whoami returns the client the request is authenticated as.

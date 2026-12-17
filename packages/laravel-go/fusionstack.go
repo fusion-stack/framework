@@ -77,6 +77,8 @@ type Config struct {
 	Idempotency Idempotency
 	// RateLimit limits each client's requests by its tier.
 	RateLimit RateLimit
+	// Webhooks sends events to the endpoints that subscribe to them.
+	Webhooks Webhooks
 	// TrackUsage records which versions each client uses, a row a day in api_version_usage
 	// (api.versions.track_usage), and adds its migration. On by default; it needs a database.
 	TrackUsage bool
@@ -110,6 +112,10 @@ func New(configure ...func(cfg *Config)) *FusionStack {
 		Auth:          true,
 		APIKeys:       true,
 		TrackUsage:    true,
+		Webhooks: Webhooks{
+			Enabled: true, Timeout: 10 * time.Second, DisableAfter: 5,
+			Backoff: []time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour},
+		},
 		Idempotency: Idempotency{
 			Enabled: true, Methods: []string{http.MethodPost, http.MethodPatch, http.MethodDelete},
 			TTL: 24 * time.Hour, Lock: time.Minute,
@@ -146,6 +152,12 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 	if f.config.TrackUsage && f.config.Versioning != nil {
 		app.Migrations(versionUsageMigration)
 	}
+	if f.config.Webhooks.Enabled {
+		app.Migrations(webhooksMigration)
+		app.Jobs(DeliverWebhook{})
+	}
+	// Webhook jobs and functions reach the package's settings through their context.
+	app.Services(f)
 	app.Errors(web.Errors{Render: f.render})
 	app.Middleware(func(m *laravel.Middleware) {
 		if f.config.RequestIDs {

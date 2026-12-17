@@ -165,13 +165,13 @@ jobs:
         working-directory: workbench/go
         run: |
           go build -o /tmp/playground .
-          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false DATABASE_URL=sqlite:/tmp/playground.sqlite SERVER_PORT=8020
+          export APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false DATABASE_URL=sqlite:/tmp/playground.sqlite SERVER_PORT=8020 QUEUE_CONNECTION=sync
           /tmp/playground migrate:fresh --seed --force
           /tmp/playground > /tmp/playground.log 2>&1 &
           for _ in $(seq 60); do curl -sf localhost:8020/up >/dev/null && exit 0; sleep 1; done
           cat /tmp/playground.log; exit 1
       # Only the areas the Go package covers so far.
-      - run: npx vitest run -t '^(errors|request-ids|versioning|deprecation|queries|caching|auth|idempotency|rate-limits)\.yaml '
+      - run: npx vitest run -t '^(errors|request-ids|versioning|deprecation|queries|caching|auth|idempotency|rate-limits|webhooks)\.yaml '
         working-directory: spec
         env:
           FUSION_STACK_CONFORMANCE_URL: http://localhost:8020

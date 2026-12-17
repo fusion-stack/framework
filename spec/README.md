@@ -1,6 +1,6 @@
 # The Fusion Stack API format
 
-Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/laravel`) and `fusion-stack-laravel-rust` (Laravel for Rust, `packages/laravel-rust`), and a third is starting: `fusion-stack/laravel-go` (Laravel Go, `packages/laravel-go`), which so far covers errors, request IDs, versioning, queries, caching, API keys, idempotency and rate limits. They must send the same responses byte for byte, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work against either. This folder defines that format as data and tests.
+Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/laravel`) and `fusion-stack-laravel-rust` (Laravel for Rust, `packages/laravel-rust`), and a third is starting: `fusion-stack/laravel-go` (Laravel Go, `packages/laravel-go`), which so far covers errors, request IDs, versioning, queries, caching, API keys, idempotency, rate limits, version usage and webhooks. They must send the same responses byte for byte, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work against either. This folder defines that format as data and tests.
 
 | File | What it is |
 | --- | --- |

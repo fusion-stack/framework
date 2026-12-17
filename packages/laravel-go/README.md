@@ -133,9 +133,21 @@ cfg.RateLimit.Tiers["sandbox"] = fusionstack.Tier{Limit: 3, Per: time.Minute}
 
 Each request from an API client records that client's version for the day in `api_version_usage`, one row per client, version and UTC day, so you can see who still uses a version before you retire it. The cache keeps it to one write a day per client and version. `TrackUsage: false` turns it off.
 
+## Webhooks
+
+Endpoints subscribe to event types, with `*` wildcards such as `order.*`, and may pin an API version. Dispatching an event stores one delivery per subscribed endpoint and queues a `DeliverWebhook` job for each; register the job's migration and worker by leaving `Webhooks.Enabled` on. Each endpoint receives the document transformed to its version, signed in `Webhook-Signature` (`t=<unix>,v1=<HMAC-SHA256 of "t.body">`) with its `whsec_` secret:
+
+```go
+endpoint, _ := fusionstack.RegisterWebhookEndpoint(ctx, "https://example.com/hooks", []string{"order.*"}, "", "Orders")
+doc, _ := orders.Document(r, id, "customer")
+fusionstack.WebhookEvent{Type: "order.created", Document: doc}.Dispatch(r)
+```
+
+Failed attempts retry after `Webhooks.Backoff` (1 minute up to 12 hours), and an endpoint is disabled after `DisableAfter` deliveries fail in a row; `EnableWebhookEndpoint` turns it back on. Deliveries only go to public internet addresses, without following redirects, unless `AllowPrivateAddresses` is set. Receivers check a delivery with `VerifyWebhook`.
+
 ## Not yet in this package
 
-Webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+The OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 

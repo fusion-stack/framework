@@ -217,27 +217,59 @@ func (q *ApiQuery) Find(r *web.Request, id any) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	doc, err := run.find(id)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return jsonAPI(doc)
+}
+
+// Document returns one record as the latest version's JSON:API document, with the given
+// relationships in included, whatever the request asked for: the document a webhook event
+// carries, as a PHP WebhookEvent's resource and $include make it. The request only lends the
+// configuration. It fails with a not_found error when there is no such record.
+func (q *ApiQuery) Document(r *web.Request, id any, includes ...string) (*document.Object, error) {
+	state := stateOf(r)
+	if state == nil {
+		return nil, errors.New("fusionstack: ApiQuery needs the FusionStack middleware on the route")
+	}
+	latest := *state
+	latest.version, latest.changes = nil, nil
+	query := ""
+	if len(includes) > 0 {
+		query = "include=" + urlEncode(strings.Join(includes, ","))
+	}
+	run, err := q.newRun(r, &latest, query)
+	if err != nil {
+		return nil, err
+	}
+
+	return run.find(id)
+}
+
+func (run *run) find(id any) (*document.Object, error) {
 	query, err := run.scoped()
 	if err != nil {
-		return web.Fail(err)
+		return nil, err
 	}
-	rows, err := selectRows(r, query.WhereEq(run.resource.table+"."+run.resource.key, scalar(id)).Limit(1))
+	rows, err := selectRows(run.request, query.WhereEq(run.resource.table+"."+run.resource.key, scalar(id)).Limit(1))
 	if err != nil {
-		return web.Fail(err)
+		return nil, err
 	}
 	if len(rows) == 0 {
-		return web.Fail(NotFound())
+		return nil, NotFound()
 	}
 	data, included, err := run.render(rows)
 	if err != nil {
-		return web.Fail(err)
+		return nil, err
 	}
 	doc := document.NewObject("data", data[0])
 	if included != nil {
 		doc.Set("included", included)
 	}
 
-	return jsonAPI(doc)
+	return doc, nil
 }
 
 func jsonAPI(doc any) *web.Response {
@@ -313,6 +345,12 @@ func (q *ApiQuery) run(r *web.Request) (*run, error) {
 	if state == nil {
 		return nil, errors.New("fusionstack: ApiQuery needs the FusionStack middleware on the route")
 	}
+
+	return q.newRun(r, state, r.URL.RawQuery)
+}
+
+// newRun reads the query parameters from rawQuery, for the version in state.
+func (q *ApiQuery) newRun(r *web.Request, state *requestState, rawQuery string) (*run, error) {
 	resource := state.stack.config.resource(q.kind)
 	if resource == nil {
 		return nil, fmt.Errorf("fusionstack: resource type [%s] is not in Config.Resources", q.kind)
@@ -323,8 +361,8 @@ func (q *ApiQuery) run(r *web.Request) (*run, error) {
 		state:      state,
 		config:     &state.stack.config,
 		resource:   resource,
-		parameters: parseQuery(r.URL.RawQuery),
-		client:     parseQuery(r.URL.RawQuery),
+		parameters: parseQuery(rawQuery),
+		client:     parseQuery(rawQuery),
 	}
 	run.translate()
 
