@@ -32,6 +32,8 @@ func main() {
 func options() laravel.Options {
 	stack := fusionstack.New(func(cfg *fusionstack.Config) {
 		cfg.Resources = resources()
+		// The seeded keys are test keys with fixed values, which work wherever the playground runs.
+		cfg.TestKeysInProduction = true
 		cfg.Versioning = &fusionstack.Versioning{
 			Latest:  "2026-11-30.atlas",
 			Default: "2026-06-01",
@@ -58,6 +60,7 @@ func options() laravel.Options {
 			APIPrefix: "/v1",
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Middleware(stack).Group(func(route *routing.Router) {
+					route.Post("/whoami", whoami)
 					route.Get("/customers", customersIndex).Middleware(fusionstack.CacheControl("private, max-age=10"))
 					route.Post("/customers", customersStore)
 					route.Get("/customers/{customer}", customersShow)
@@ -70,6 +73,9 @@ func options() laravel.Options {
 					route.Get("/orders/{order}", ordersShow).Middleware(
 						fusionstack.CacheControl("private, max-age=30"),
 						fusionstack.CacheResponse{TTL: time.Minute, Tags: []string{"orders:{order}", "customers"}})
+					route.Post("/orders/{order}/cancel", ordersCancel).Middleware(fusionstack.RequiresScope{
+						Scope: "orders:write", Description: "Change orders, such as cancelling them.",
+					})
 					route.Post("/orders/{order}/resend-confirmation", resendConfirmation)
 					route.Get("/orders/{order}/summary", orderSummary)
 					route.Get("/orders/{order}/receipt", orderReceipt)
@@ -236,6 +242,22 @@ func seed(ctx context.Context) error {
 		}
 	}
 
+	// Keys with fixed values for the request console. Real keys come from IssueAPIKey.
+	for _, key := range []struct {
+		plain string
+		issue fusionstack.IssueKey
+	}{
+		{"fs_test_playground_read", fusionstack.IssueKey{Name: "Read only", Scopes: []string{"orders:read", "customers:read"}, Version: "2026-11-30.atlas"}},
+		{"fs_test_playground_write", fusionstack.IssueKey{Name: "Read and write", Scopes: []string{"orders:*", "customers:*"}, Version: "2026-11-30.atlas"}},
+		{"fs_test_playground_pinned", fusionstack.IssueKey{Name: "Pinned to 2026-06-01", Scopes: []string{"*"}, Version: "2026-06-01"}},
+		{"fs_test_playground_sandbox", fusionstack.IssueKey{Name: "Sandbox tier: 3 requests a minute", Scopes: []string{"*"}, Version: "2026-11-30.atlas", RateLimitTier: "sandbox"}},
+	} {
+		key.issue.Test = true
+		if _, err := fusionstack.InsertAPIKey(ctx, key.plain, key.issue); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
@@ -389,6 +411,46 @@ func ordersIndex(r *web.Request) *web.Response {
 
 func ordersShow(r *web.Request) *web.Response {
 	return orders.Find(r, r.PathValue("order"))
+}
+
+// orderNotCancellable is the playground's own error code, alongside the package's.
+type orderNotCancellable struct{}
+
+func (orderNotCancellable) Code() string  { return "order_not_cancellable" }
+func (orderNotCancellable) Status() int   { return http.StatusConflict }
+func (orderNotCancellable) Title() string { return "Order cannot be cancelled" }
+func (orderNotCancellable) Description() string {
+	return "The order has shipped or was already cancelled, so it cannot be cancelled."
+}
+
+func ordersCancel(r *web.Request) *web.Response {
+	o, err := findOrder(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if o.Status != "pending" && o.Status != "paid" {
+		return web.Fail(fusionstack.NewError(orderNotCancellable{},
+			fmt.Sprintf("Order %s is %s, so it cannot be cancelled.", o.Reference, o.Status)))
+	}
+	_, err = db.Table("orders").WhereEq("id", o.ID).Update(r, db.Values{"status": "cancelled", "updated_at": time.Now().UTC()})
+	if err == nil {
+		err = fusionstack.FlushResponses(r, "orders", fmt.Sprintf("orders:%d", o.ID))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return orders.Find(r, o.ID)
+}
+
+// whoami returns the client the request is authenticated as.
+func whoami(r *web.Request) *web.Response {
+	client := fusionstack.Client(r)
+	if client == nil {
+		return web.Fail(fusionstack.NewError(fusionstack.CodeUnauthenticated, "Authenticate to use this endpoint."))
+	}
+
+	return web.JSON(document.NewObject("client", client.ID))
 }
 
 // orderStatuses is reference data for clients to load once.

@@ -1,6 +1,6 @@
 # The Fusion Stack API format
 
-Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/laravel`) and `fusion-stack-laravel-rust` (Laravel for Rust, `packages/laravel-rust`), and a third is starting: `fusion-stack/laravel-go` (Laravel Go, `packages/laravel-go`), which so far covers errors, request IDs, versioning, queries and caching. They must send the same responses byte for byte, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work against either. This folder defines that format as data and tests.
+Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/laravel`) and `fusion-stack-laravel-rust` (Laravel for Rust, `packages/laravel-rust`), and a third is starting: `fusion-stack/laravel-go` (Laravel Go, `packages/laravel-go`), which so far covers errors, request IDs, versioning, queries, caching and API keys. They must send the same responses byte for byte, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work against either. This folder defines that format as data and tests.
 
 | File | What it is |
 | --- | --- |
@@ -19,7 +19,7 @@ Fusion Stack has two server packages: `fusion-stack/laravel` (PHP, `packages/lar
 ```sh
 FUSION_STACK_CONFORMANCE_URL=http://localhost:8000 npm test -w spec   # workbench/php
 FUSION_STACK_CONFORMANCE_URL=http://localhost:8010 npm test -w spec   # workbench/rust
-FUSION_STACK_CONFORMANCE_URL=http://localhost:8020 npm test -w spec   # workbench/go (errors, request IDs, versioning, queries and caching pass so far)
+FUSION_STACK_CONFORMANCE_URL=http://localhost:8020 npm test -w spec   # workbench/go (errors, request IDs, versioning, queries, caching and auth pass so far)
 ```
 
 A feature only one package has yet, such as idempotency in PHP, keeps its tests in that package until the other catches up.

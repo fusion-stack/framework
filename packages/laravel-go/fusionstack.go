@@ -35,6 +35,7 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/config"
 	"go.laravel.com/date"
 	"go.laravel.com/web"
 
@@ -62,6 +63,15 @@ type Config struct {
 	HTTPCache HTTPCache
 	// ResponseCache keeps the responses of routes with CacheResponse.
 	ResponseCache ResponseCache
+	// Auth resolves each request's API client (api.auth.enabled). On by default.
+	Auth bool
+	// ClientResolver is your own authentication, tried before the API keys.
+	ClientResolver ClientResolver
+	// APIKeys looks up Authorization: Bearer fs_live_… and fs_test_… keys in the api_keys table,
+	// and adds its migration. On by default; turn it off in an application without a database.
+	APIKeys bool
+	// TestKeysInProduction accepts fs_test_ keys when APP_ENV is production. Off by default.
+	TestKeysInProduction bool
 }
 
 func (c *Config) resource(kind string) *Resource {
@@ -79,6 +89,8 @@ func (c *Config) resource(kind string) *Resource {
 type FusionStack struct {
 	config   Config
 	registry *registry
+	// production is whether APP_ENV is production, where test keys are turned away.
+	production bool
 }
 
 // New returns the package with the default settings, changed by each configure function.
@@ -87,6 +99,8 @@ func New(configure ...func(cfg *Config)) *FusionStack {
 		RequestIDs: true, ErrorPaths: []string{"*"}, PageSize: 25, MaxPageSize: 100, MaxIncludeDepth: 3,
 		HTTPCache:     HTTPCache{ETags: true, CacheControl: "private, no-cache", Vary: []string{VersionHeader, "Authorization", "Accept"}},
 		ResponseCache: ResponseCache{Enabled: true},
+		Auth:          true,
+		APIKeys:       true,
 	}
 	for _, change := range configure {
 		change(&cfg)
@@ -108,6 +122,10 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 		f.registry = reg
 	}
 
+	f.production = app.Config().App.Env == config.Production
+	if f.config.Auth && f.config.APIKeys {
+		app.Migrations(apiKeysMigration)
+	}
 	app.Errors(web.Errors{Render: f.render})
 	app.Middleware(func(m *laravel.Middleware) {
 		if f.config.RequestIDs {
@@ -125,13 +143,23 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	state := &requestState{stack: f, route: r.Method + " " + r.Route().URI}
 	r = r.WithContext(context.WithValue(r.Context(), stateKey{}, state))
+	client, err := f.resolveClient(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	state.client = client
 	reg := f.registry
 	if reg == nil {
 		return f.applyHTTPCache(r, state, "", next(r))
 	}
 
 	// Errors here have no version yet, so they are sent without the version's headers.
-	version, failure := reg.resolve(r.Header.Get(VersionHeader), date.Now(r))
+	// The header, then the client's pinned version, then the default.
+	requested := strings.TrimSpace(r.Header.Get(VersionHeader))
+	if requested == "" && client != nil {
+		requested = client.Version
+	}
+	version, failure := reg.resolve(requested, date.Now(r))
 	if failure != nil {
 		return web.Fail(failure)
 	}
@@ -180,6 +208,8 @@ type requestState struct {
 	changes []VersionChange
 	// route is the route as version changes name it, such as GET /v1/orders/{order}.
 	route string
+	// client is the API client, or nil for a guest.
+	client *ApiClient
 	// cacheControl is the route's own Cache-Control, from CacheControl middleware.
 	cacheControl string
 	// requestTypes are the resource types in the request body.

@@ -49,7 +49,7 @@ This is the development monorepo, `fusion-stack/framework`. All issues and pull 
 | --- | --- |
 | `packages/laravel` | `fusion-stack/laravel`, the core Composer package |
 | `packages/laravel-rust` | `fusion-stack-laravel-rust`, the crate for Laravel for Rust |
-| `packages/laravel-go` | `fusion-stack/laravel-go`, the module for Laravel Go (early: errors, request IDs, versioning, queries and caching) |
+| `packages/laravel-go` | `fusion-stack/laravel-go`, the module for Laravel Go (early: errors, request IDs, versioning, queries, caching and API keys) |
 | `spec` | The API format both server packages implement: error codes and HTTP conformance cases |
 | `packages/sdk-ts` | `@fusion-stack/client`, the TypeScript runtime and generator |
 | `packages/starter` | `fusion-stack/starter`, the API-only starter kit |
