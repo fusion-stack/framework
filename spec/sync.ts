@@ -31,6 +31,7 @@ const targets: [string, string][] = [
   // Test data: the addresses a webhook delivery may and may not connect to.
   ['packages/laravel/tests/Fixtures/webhook-addresses.json', addresses],
   ['packages/laravel-rust/tests/fixtures/webhook-addresses.json', addresses],
+  ['packages/laravel-go/testdata/webhook-addresses.json', addresses],
   // The API reference's Scalar theme, shared by both backends.
   ['packages/laravel-rust/resources/docs/scalar.css', readFileSync(join(root, 'packages/laravel/resources/docs/scalar.css'), 'utf8')],
 ]
