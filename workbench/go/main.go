@@ -1,16 +1,21 @@
 // The Laravel Go playground: the same /v1 example API as the PHP playground in workbench/php,
-// built with fusion-stack/laravel-go, so spec/conformance runs against both. Its data lives in
-// memory, with the same structure as the PHP playground's seed data.
+// built with fusion-stack/laravel-go, so spec/conformance runs against both. Its SQLite database
+// holds the same structure as the PHP playground's seed data.
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
-	"strconv"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/sqlite"
 	"go.laravel.com/routing"
+	"go.laravel.com/schema"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -24,6 +29,7 @@ func main() {
 
 func options() laravel.Options {
 	stack := fusionstack.New(func(cfg *fusionstack.Config) {
+		cfg.Resources = resources()
 		cfg.Versioning = &fusionstack.Versioning{
 			Latest:  "2026-11-30.atlas",
 			Default: "2026-06-01",
@@ -40,15 +46,20 @@ func options() laravel.Options {
 	})
 
 	return laravel.Options{
-		Packages: []laravel.Package{stack},
+		Packages:   []laravel.Package{stack},
+		Drivers:    []db.Driver{sqlite.Driver},
+		Migrations: migrations,
+		Seeders:    []laravel.Seeder{{Name: "playground", Run: seed}},
 		Routes: laravel.Routes{
 			Health: "/up",
 			// The PHP playground serves its API at /v1, not /api/v1.
 			APIPrefix: "/v1",
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Middleware(stack).Group(func(route *routing.Router) {
+					route.Get("/customers", customersIndex)
 					route.Get("/customers/{customer}", customersShow)
 					route.Get("/customers/{customer}/orders", customerOrders)
+					route.Get("/orders", ordersIndex)
 					route.Get("/orders/{order}", ordersShow)
 					route.Post("/orders/{order}/resend-confirmation", resendConfirmation)
 					route.Get("/orders/{order}/summary", orderSummary)
@@ -65,6 +76,9 @@ var atlas = []fusionstack.VersionChange{
 	{
 		Description: "customer.name renamed to customer.full_name",
 		Resources:   []string{"customers"},
+		TransformRequest: func(doc *document.Object) {
+			document.RenameAttribute(doc, []string{"customers"}, "name", "full_name")
+		},
 		TransformResponse: func(doc any) {
 			document.RenameAttribute(doc, []string{"customers"}, "full_name", "name")
 		},
@@ -87,26 +101,97 @@ var atlas = []fusionstack.VersionChange{
 	},
 }
 
-type customer struct {
-	ID       int
-	FullName string
-	Email    string
+// resources are the playground's JSON:API types, the same ones as workbench/rust's.
+func resources() []*fusionstack.Resource {
+	return []*fusionstack.Resource{
+		fusionstack.NewResource("customers", "customers").
+			Attribute("full_name", fusionstack.String).
+			Attribute("email", fusionstack.String).
+			Attribute("created_at", fusionstack.Timestamp).Nullable().
+			HasMany("orders", "orders", "customer_id").
+			Describe("full_name", "The customer's name as they gave it.").
+			Describe("orders", "Orders the customer has placed, newest first."),
+		fusionstack.NewResource("orders", "orders").
+			Attribute("reference", fusionstack.String).
+			Attribute("status", fusionstack.String).
+			Attribute("total_cents", fusionstack.Integer).
+			Attribute("currency", fusionstack.String).
+			Attribute("created_at", fusionstack.Timestamp).Nullable().
+			BelongsTo("customer", "customers", "customer_id").
+			Describe("reference", "Shown to the customer on receipts and emails.").
+			DescribeValues("status", "Where the order is in fulfilment.",
+				[2]string{"pending", "Placed, awaiting payment"},
+				[2]string{"paid", "Paid, not yet shipped"},
+				[2]string{"shipped", "Handed to the courier"},
+				[2]string{"cancelled", "Cancelled before shipping"}).
+			Describe("total_cents", "The order total in the smallest unit of the currency.").
+			Describe("currency", "An ISO 4217 currency code.").
+			Describe("customer", "The customer who placed the order."),
+	}
 }
 
-type order struct {
-	ID         int
-	CustomerID int
-	Reference  string
-	Status     string
-	TotalCents int
-	Currency   string
-}
+var orderFields = []string{"reference", "status", "total_cents", "currency", "created_at", "customer"}
+var customerFields = []string{"full_name", "email", "created_at", "orders"}
 
-// The seed data: five customers with three orders each, order 1 shipped and order 2 pending, as
-// in workbench/rust's seeders.
-var customers, orders = seed()
+// customers uses offset pagination with a total, to show the other pagination style.
+var customers = fusionstack.NewQuery("customers").
+	Includes("orders").
+	Fields("customers", customerFields...).
+	Fields("orders", orderFields...).
+	Filter("email", "eq").
+	Sorts("full_name", "created_at").
+	Offset(true)
 
-func seed() ([]customer, []order) {
+var orders = fusionstack.NewQuery("orders").
+	Includes("customer").
+	Fields("orders", orderFields...).
+	Fields("customers", customerFields...).
+	Filter("status", "eq", "in").
+	Filter("total_cents", "gte", "lte", "gt", "lt").
+	Filter("currency", "eq").
+	// filter[search]=ada matches the order reference or the customer's name.
+	FilterFunc("search", []string{"eq"}, func(query *db.Query, _, value string) *db.Query {
+		named := db.Table("customers").Select("id").WhereContains("full_name", value)
+
+		return query.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereContains("orders.reference", value).OrWhereGroup(func(q *db.Query) *db.Query {
+				return q.WhereIn("orders.customer_id", named)
+			})
+		})
+	}).
+	Describe("status", "pending, paid, shipped or cancelled.").
+	Describe("search", "Matches part of the order reference or the customer's name.").
+	Sorts("created_at", "total_cents", "reference").
+	DefaultSort("-created_at")
+
+var migrations = []db.Migration{{
+	Name: "2026_11_30_000000_create_playground_tables",
+	Run: func(ctx context.Context) error {
+		err := schema.Create(ctx, "customers", func(table *schema.Blueprint) {
+			table.ID()
+			table.String("full_name")
+			table.String("email").Unique()
+			table.Timestamps()
+		})
+		if err != nil {
+			return err
+		}
+
+		return schema.Create(ctx, "orders", func(table *schema.Blueprint) {
+			table.ID()
+			table.ForeignID("customer_id").Constrained()
+			table.String("reference").Unique()
+			table.String("status")
+			table.Integer("total_cents")
+			table.Char("currency").Length(3)
+			table.Timestamps()
+		})
+	},
+}}
+
+// seed writes the same structure as workbench/php's DatabaseSeeder (five customers with three
+// orders each, order 1 shipped and order 2 pending), with the fixed values workbench/rust uses.
+func seed(ctx context.Context) error {
 	names := [][2]string{
 		{"Delores Crooks", "delores@example.org"},
 		{"Marcus Webb", "marcus@example.org"},
@@ -115,10 +200,14 @@ func seed() ([]customer, []order) {
 		{"Amara Okafor", "amara@example.com"},
 	}
 	statuses := []string{"pending", "paid", "shipped", "cancelled"}
-	var cs []customer
-	var os []order
+	now := time.Now().UTC()
 	for i, name := range names {
-		cs = append(cs, customer{ID: i + 1, FullName: name[0], Email: name[1]})
+		customerID, err := db.Table("customers").InsertGetID(ctx, db.Values{
+			"full_name": name[0], "email": name[1], "created_at": now, "updated_at": now,
+		})
+		if err != nil {
+			return err
+		}
 		for n := range 3 {
 			number := i*3 + n
 			status := statuses[number%len(statuses)]
@@ -128,14 +217,17 @@ func seed() ([]customer, []order) {
 			case 1:
 				status = "pending"
 			}
-			os = append(os, order{
-				ID: number + 1, CustomerID: i + 1, Reference: "ORD-" + reference(number),
-				Status: status, TotalCents: 500 + number*7919%49_500, Currency: "GBP",
+			err := db.Table("orders").Insert(ctx, db.Values{
+				"customer_id": customerID, "reference": "ORD-" + reference(number), "status": status,
+				"total_cents": 500 + number*7919%49_500, "currency": "GBP", "created_at": now, "updated_at": now,
 			})
+			if err != nil {
+				return err
+			}
 		}
 	}
 
-	return cs, os
+	return nil
 }
 
 // reference is the same reference workbench/rust's seeders give each order.
@@ -152,67 +244,52 @@ func reference(number int) string {
 	return string(out)
 }
 
-func find[T any](items []T, r *web.Request, param string, id func(T) int) (T, error) {
-	n, _ := strconv.Atoi(r.PathValue(param))
-	for _, item := range items {
-		if id(item) == n {
-			return item, nil
-		}
-	}
-	var zero T
-
-	return zero, fusionstack.NotFound()
+type order struct {
+	ID         int64
+	Reference  string
+	Status     string
+	TotalCents int64
 }
 
 func findOrder(r *web.Request) (order, error) {
-	return find(orders, r, "order", func(o order) int { return o.ID })
+	o, err := db.Table("orders").Select("id", "reference", "status", "total_cents").
+		WhereEq("id", r.PathValue("order")).First[order](r)
+	if _, missing := errors.AsType[*db.NotFoundError](err); missing {
+		return o, fusionstack.NotFound()
+	}
+
+	return o, err
 }
 
-func customerResource(c customer) *document.Object {
-	return document.NewObject("id", strconv.Itoa(c.ID), "type", "customers", "attributes",
-		document.NewObject("full_name", c.FullName, "email", c.Email))
-}
-
-func orderResource(o order) *document.Object {
-	return document.NewObject("id", strconv.Itoa(o.ID), "type", "orders", "attributes",
-		document.NewObject("reference", o.Reference, "status", o.Status, "total_cents", o.TotalCents, "currency", o.Currency))
-}
-
-func jsonAPI(value any) *web.Response {
-	return web.JSON(document.NewObject("data", value)).WithHeader("Content-Type", fusionstack.ContentType)
+func customersIndex(r *web.Request) *web.Response {
+	return customers.Paginate(r)
 }
 
 func customersShow(r *web.Request) *web.Response {
-	c, err := find(customers, r, "customer", func(c customer) int { return c.ID })
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return jsonAPI(customerResource(c))
+	return customers.Find(r, r.PathValue("customer"))
 }
 
 func customerOrders(r *web.Request) *web.Response {
-	c, err := find(customers, r, "customer", func(c customer) int { return c.ID })
+	id := r.PathValue("customer")
+	exists, err := db.Table("customers").WhereEq("id", id).Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	data := []any{}
-	for _, o := range orders {
-		if o.CustomerID == c.ID {
-			data = append(data, orderResource(o))
-		}
+	if !exists {
+		return web.Fail(fusionstack.NotFound())
 	}
 
-	return jsonAPI(data)
+	return orders.Scope(func(query *db.Query, _ *web.Request) *db.Query {
+		return query.WhereEq("orders.customer_id", id)
+	}).Paginate(r)
+}
+
+func ordersIndex(r *web.Request) *web.Response {
+	return orders.Paginate(r)
 }
 
 func ordersShow(r *web.Request) *web.Response {
-	o, err := findOrder(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	return jsonAPI(orderResource(o))
+	return orders.Find(r, r.PathValue("order"))
 }
 
 func resendConfirmation(r *web.Request) *web.Response {

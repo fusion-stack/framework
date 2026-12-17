@@ -25,6 +25,7 @@ package fusionstack
 
 import (
 	"cmp"
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -46,6 +47,23 @@ type Config struct {
 	ErrorPaths []string
 	// Versioning turns on date-based versioning. Off by default.
 	Versioning *Versioning
+	// Resources are the JSON:API resource types, for queries, includes and the OpenAPI document.
+	Resources []*Resource
+	// PageSize is the page size when a request sets none (api.query.page_size, 25), and
+	// MaxPageSize the largest a request may ask for (api.query.max_page_size, 100).
+	PageSize, MaxPageSize int
+	// MaxIncludeDepth is how deep include paths may nest (api.query.max_include_depth, 3).
+	MaxIncludeDepth int
+}
+
+func (c *Config) resource(kind string) *Resource {
+	for _, resource := range c.Resources {
+		if resource.kind == kind {
+			return resource
+		}
+	}
+
+	return nil
 }
 
 // FusionStack is the package to list in laravel.Options.Packages, and the middleware for API
@@ -57,7 +75,7 @@ type FusionStack struct {
 
 // New returns the package with the default settings, changed by each configure function.
 func New(configure ...func(cfg *Config)) *FusionStack {
-	cfg := Config{RequestIDs: true, ErrorPaths: []string{"*"}}
+	cfg := Config{RequestIDs: true, ErrorPaths: []string{"*"}, PageSize: 25, MaxPageSize: 100, MaxIncludeDepth: 3}
 	for _, change := range configure {
 		change(&cfg)
 	}
@@ -92,6 +110,8 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 // the frozen handler that serves it to older versions), downgrades the response for older
 // versions, and adds the Api-Version and deprecation headers.
 func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
+	state := &requestState{stack: f, route: r.Method + " " + r.Route().URI}
+	r = r.WithContext(context.WithValue(r.Context(), stateKey{}, state))
 	reg := f.registry
 	if reg == nil {
 		return next(r)
@@ -103,7 +123,7 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 		return web.Fail(failure)
 	}
 
-	route := r.Method + " " + r.Route().URI
+	route := state.route
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	var res *web.Response
 	if failure := reg.routeAvailable(route, r.Method, path, version); failure != nil {
@@ -111,6 +131,7 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	} else {
 		legacy, frozen := reg.legacyHandler(route, version)
 		changes := reg.changesAfter(version, frozen)
+		state.version, state.changes = &version, changes
 		if legacy != nil {
 			res = legacy.Respond(r)
 		} else {
@@ -120,6 +141,25 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	}
 
 	return reg.headers(version, res)
+}
+
+// requestState is what the middleware learned about a request, for its handler's queries.
+type requestState struct {
+	stack *FusionStack
+	// version is the resolved version, or nil while versioning is off, with the changes newer
+	// than it.
+	version *Version
+	changes []VersionChange
+	// route is the route as version changes name it, such as GET /v1/orders/{order}.
+	route string
+}
+
+type stateKey struct{}
+
+func stateOf(ctx context.Context) *requestState {
+	state, _ := ctx.Value(stateKey{}).(*requestState)
+
+	return state
 }
 
 // headers adds the Api-Version header and, for deprecated versions, Deprecation, Sunset and Link.

@@ -6,10 +6,13 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/web"
+
+	"github.com/fusion-stack/laravel-go/document"
 )
 
 // VersionHeader pins a request to a version, and responses echo it.
@@ -79,6 +82,10 @@ type VersionChange struct {
 	UnavailableToOlderVersions []string
 	// Legacy lists routes that older versions keep being served by a frozen handler.
 	Legacy []LegacyRoute
+	// TransformRequest upgrades a request document from the older shape to this version's shape.
+	// Fusion Stack also runs it on a probe document to learn the latest names of the fields an
+	// older client filters, sorts and selects by.
+	TransformRequest func(document *document.Object)
 	// TransformResponse downgrades a response document from this version's shape to the older
 	// shape. The document comes from the document package's Decode.
 	TransformResponse func(document any)
@@ -467,4 +474,98 @@ func glob(pattern, text string) bool {
 	}
 
 	return len(rest) >= len(last) && strings.HasSuffix(rest, last)
+}
+
+const (
+	attributeMarker    = "\x00fusion-stack:attribute"
+	relationshipMarker = "\x00fusion-stack:relationship"
+)
+
+// upgradeName returns the latest version's names for a resource type and, when field is not "",
+// one of its attributes or relationships, given the names an older version uses. It runs each
+// change's request transform over a probe document, oldest change first.
+func upgradeName(changes []VersionChange, route, kind, field string) (string, string) {
+	for _, change := range changes {
+		if change.TransformRequest != nil && appliesTo(change, []string{kind}, route) {
+			kind, field = probe(kind, field, func(doc any) { change.TransformRequest(doc.(*document.Object)) })
+		}
+	}
+
+	return kind, field
+}
+
+// downgradeName returns the older version's names, given the latest names: the reverse of
+// upgradeName, for naming fields in errors the way the client knows them.
+func downgradeName(changes []VersionChange, route, kind, field string) (string, string) {
+	for i := len(changes) - 1; i >= 0; i-- {
+		if changes[i].TransformResponse != nil && appliesTo(changes[i], []string{kind}, route) {
+			kind, field = probe(kind, field, changes[i].TransformResponse)
+		}
+	}
+
+	return kind, field
+}
+
+// probe runs a transform over a document holding one resource of the type, whose attribute and
+// relationship named field hold markers, and reads the names the markers end up under. A field
+// the change removes keeps its name.
+func probe(kind, field string, transform func(doc any)) (string, string) {
+	resource := document.NewObject("type", kind)
+	if field != "" {
+		resource.Set("attributes", document.NewObject(field, attributeMarker))
+		resource.Set("relationships", document.NewObject(field, document.NewObject("data", relationshipMarker)))
+	}
+	doc := document.NewObject("data", resource)
+	transform(doc)
+
+	value, _ := doc.Get("data")
+	data, ok := value.(*document.Object)
+	if !ok {
+		return kind, field
+	}
+	if newKind, ok := data.Get("type"); ok {
+		if newKind, ok := newKind.(string); ok {
+			kind = newKind
+		}
+	}
+	if field == "" {
+		return kind, ""
+	}
+	for _, part := range []struct{ member, marker string }{{"attributes", attributeMarker}, {"relationships", relationshipMarker}} {
+		within, _ := data.Get(part.member)
+		path := findMarker(within, part.marker)
+		if part.member == "relationships" && len(path) > 1 {
+			path = path[:1]
+		}
+		// Whichever marker moved: a field is an attribute or a relationship, not both.
+		if len(path) > 0 && !(len(path) == 1 && path[0] == field) {
+			return kind, strings.Join(path, ".")
+		}
+	}
+
+	return kind, field
+}
+
+// findMarker returns the keys leading to marker inside value, or nil.
+func findMarker(value any, marker string) []string {
+	switch value := value.(type) {
+	case string:
+		if value == marker {
+			return []string{}
+		}
+	case *document.Object:
+		for _, member := range value.Members {
+			if path := findMarker(member.Value, marker); path != nil {
+				return append([]string{member.Name}, path...)
+			}
+		}
+	case []any:
+		for i, item := range value {
+			if path := findMarker(item, marker); path != nil {
+				return append([]string{strconv.Itoa(i)}, path...)
+			}
+		}
+	}
+
+	return nil
 }
