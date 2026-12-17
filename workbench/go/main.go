@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -16,6 +17,7 @@ import (
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/str"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
@@ -57,9 +59,11 @@ func options() laravel.Options {
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Middleware(stack).Group(func(route *routing.Router) {
 					route.Get("/customers", customersIndex)
+					route.Post("/customers", customersStore)
 					route.Get("/customers/{customer}", customersShow)
 					route.Get("/customers/{customer}/orders", customerOrders)
 					route.Get("/orders", ordersIndex)
+					route.Post("/orders", ordersStore)
 					route.Get("/orders/{order}", ordersShow)
 					route.Post("/orders/{order}/resend-confirmation", resendConfirmation)
 					route.Get("/orders/{order}/summary", orderSummary)
@@ -282,6 +286,87 @@ func customerOrders(r *web.Request) *web.Response {
 	return orders.Scope(func(query *db.Query, _ *web.Request) *db.Query {
 		return query.WhereEq("orders.customer_id", id)
 	}).Paginate(r)
+}
+
+// created answers a successful create with 201 Created.
+func created(res *web.Response) *web.Response {
+	if res.Status == 0 || res.Status == http.StatusOK {
+		res.Status = http.StatusCreated
+	}
+
+	return res
+}
+
+func customersStore(r *web.Request) *web.Response {
+	var form struct {
+		Data struct {
+			Type       string `json:"type"`
+			Attributes struct {
+				FullName string `json:"full_name"`
+				Email    string `json:"email"`
+			} `json:"attributes"`
+		} `json:"data"`
+	}
+	attributes := &form.Data.Attributes
+	err := r.ValidateInto(&form,
+		rule.Field(&form.Data.Type, rule.Required, rule.In("customers")),
+		rule.Field(&attributes.FullName, rule.Required, rule.Max(255)),
+		rule.Field(&attributes.Email, rule.Required, rule.Email, rule.Unique("customers", "email")),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	now := time.Now().UTC()
+	id, err := db.Table("customers").InsertGetID(r, db.Values{
+		"full_name": attributes.FullName, "email": attributes.Email, "created_at": now, "updated_at": now,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return created(customers.Find(r, id))
+}
+
+func ordersStore(r *web.Request) *web.Response {
+	var form struct {
+		Data struct {
+			Type       string `json:"type"`
+			Attributes struct {
+				TotalCents int `json:"total_cents"`
+				// Currency is untyped, as in PHP, so a number fails as not a string and by its length.
+				Currency any `json:"currency"`
+			} `json:"attributes"`
+			Relationships struct {
+				Customer struct {
+					Data struct {
+						ID string `json:"id"`
+					} `json:"data"`
+				} `json:"customer"`
+			} `json:"relationships"`
+		} `json:"data"`
+	}
+	data := &form.Data
+	err := r.ValidateInto(&form,
+		rule.Field(&data.Type, rule.Required, rule.In("orders")),
+		rule.Field(&data.Attributes.TotalCents, rule.Required, rule.Min(0)),
+		rule.Field(&data.Attributes.Currency, rule.Required, rule.String,
+			rule.Message(rule.Size(3), "The :attribute field must be 3 characters.")),
+		rule.Field(&data.Relationships.Customer.Data.ID, rule.Required, rule.Exists("customers", "id")),
+	)
+	if err != nil {
+		return web.Fail(err)
+	}
+	now := time.Now().UTC()
+	id, err := db.Table("orders").InsertGetID(r, db.Values{
+		"customer_id": data.Relationships.Customer.Data.ID, "reference": "ORD-" + strings.ToUpper(str.Random(8)),
+		"status": "pending", "total_cents": data.Attributes.TotalCents, "currency": strings.ToUpper(data.Attributes.Currency.(string)),
+		"created_at": now, "updated_at": now,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return created(orders.Find(r, id))
 }
 
 func ordersIndex(r *web.Request) *web.Response {

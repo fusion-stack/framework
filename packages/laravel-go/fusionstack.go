@@ -24,9 +24,13 @@
 package fusionstack
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"io"
+	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -132,12 +136,15 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 		legacy, frozen := reg.legacyHandler(route, version)
 		changes := reg.changesAfter(version, frozen)
 		state.version, state.changes = &version, changes
+		if failure := upgradeRequest(r, state, route); failure != nil {
+			return reg.headers(version, web.Fail(failure))
+		}
 		if legacy != nil {
 			res = legacy.Respond(r)
 		} else {
 			res = next(r)
 		}
-		transformResponse(res, changes, route)
+		transformResponse(res, changes, route, state.requestTypes)
 	}
 
 	return reg.headers(version, res)
@@ -152,6 +159,8 @@ type requestState struct {
 	changes []VersionChange
 	// route is the route as version changes name it, such as GET /v1/orders/{order}.
 	route string
+	// requestTypes are the resource types in the request body.
+	requestTypes []string
 }
 
 type stateKey struct{}
@@ -180,9 +189,49 @@ func (reg *registry) headers(version Version, res *web.Response) *web.Response {
 	return res
 }
 
+// upgradeRequest runs the version changes' request transforms, oldest first, on a JSON request
+// body, so handlers only read the latest shape, and notes the body's resource types. A body that
+// is not a JSON object is left for the handler to reject.
+func upgradeRequest(r *web.Request, state *requestState, route string) error {
+	changes := state.changes
+	upgrades := slices.ContainsFunc(changes, func(change VersionChange) bool { return change.TransformRequest != nil })
+	if !upgrades || r.Body == nil || r.Body == http.NoBody {
+		return nil
+	}
+	mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json") {
+		return nil
+	}
+	// Reading through r.Body keeps Laravel Go's body limits and timeouts.
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return err
+	}
+	if doc, err := document.Decode(body); err == nil {
+		if payload, ok := doc.(*document.Object); ok {
+			types := document.Types(payload)
+			for _, change := range changes {
+				if change.TransformRequest != nil && appliesTo(change, types, route) {
+					change.TransformRequest(payload)
+				}
+			}
+			state.requestTypes = document.Types(payload)
+			if upgraded, err := document.Encode(payload); err == nil {
+				body = upgraded
+			}
+		}
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.ContentLength = int64(len(body))
+	r.Header.Del("Content-Length")
+
+	return nil
+}
+
 // transformResponse runs the version changes' response transforms, newest first, on a JSON
-// response.
-func transformResponse(res *web.Response, changes []VersionChange, route string) {
+// response. An error document has no resources, so the request body's types count too: a
+// validation error on POST /customers then gets the customers changes.
+func transformResponse(res *web.Response, changes []VersionChange, route string, requestTypes []string) {
 	if len(changes) == 0 || res.Body == nil || !strings.Contains(res.Header.Get("Content-Type"), "json") {
 		return
 	}
@@ -191,6 +240,9 @@ func transformResponse(res *web.Response, changes []VersionChange, route string)
 		return
 	}
 	types := document.Types(doc)
+	for _, kind := range requestTypes {
+		types = appendUnique(types, kind)
+	}
 	for i := len(changes) - 1; i >= 0; i-- {
 		if changes[i].TransformResponse != nil && appliesTo(changes[i], types, route) {
 			changes[i].TransformResponse(doc)

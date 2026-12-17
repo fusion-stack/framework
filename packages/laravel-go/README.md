@@ -41,12 +41,15 @@ return web.Fail(fusionstack.NewError(fusionstack.CodeConflict, "The order has al
 
 ## Versioning
 
-Handlers always see the latest shape. Each `VersionChange` downgrades responses for older versions, and can add, remove or retire routes, or keep a frozen handler for older versions with `Legacy`:
+Handlers always see the latest shape. Each `VersionChange` upgrades older clients' JSON request bodies with `TransformRequest` and downgrades responses with `TransformResponse`, including validation errors about a body of its resource type. It can also add, remove or retire routes, or keep a frozen handler for older versions with `Legacy`:
 
 ```go
 var renameCustomerName = fusionstack.VersionChange{
 	Description: "customer.name renamed to customer.full_name",
 	Resources:   []string{"customers"},
+	TransformRequest: func(doc *document.Object) {
+		document.RenameAttribute(doc, []string{"customers"}, "name", "full_name")
+	},
 	TransformResponse: func(doc any) {
 		document.RenameAttribute(doc, []string{"customers"}, "full_name", "name")
 	},
@@ -82,7 +85,7 @@ Lists use cursor pagination, newest first, unless the query calls `Offset(true)`
 
 ## Not yet in this package
 
-Upgrading request bodies for older versions, HTTP and response caching, idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+HTTP and response caching, idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 
