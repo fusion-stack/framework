@@ -58,13 +58,14 @@ func options() laravel.Options {
 			APIPrefix: "/v1",
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Middleware(stack).Group(func(route *routing.Router) {
-					route.Get("/customers", customersIndex)
+					route.Get("/customers", customersIndex).Middleware(fusionstack.CacheControl("private, max-age=10"))
 					route.Post("/customers", customersStore)
 					route.Get("/customers/{customer}", customersShow)
 					route.Get("/customers/{customer}/orders", customerOrders)
 					route.Get("/orders", ordersIndex)
 					route.Post("/orders", ordersStore)
-					route.Get("/orders/{order}", ordersShow)
+					route.Get("/order-statuses", orderStatuses)
+					route.Get("/orders/{order}", ordersShow).Middleware(fusionstack.CacheControl("private, max-age=30"))
 					route.Post("/orders/{order}/resend-confirmation", resendConfirmation)
 					route.Get("/orders/{order}/summary", orderSummary)
 					route.Get("/orders/{order}/receipt", orderReceipt)
@@ -375,6 +376,20 @@ func ordersIndex(r *web.Request) *web.Response {
 
 func ordersShow(r *web.Request) *web.Response {
 	return orders.Find(r, r.PathValue("order"))
+}
+
+// orderStatuses is reference data for clients to load once.
+func orderStatuses(*web.Request) *web.Response {
+	status := func(status, description string, cancellable bool) *document.Object {
+		return document.NewObject("status", status, "description", description, "cancellable", cancellable)
+	}
+
+	return web.JSON(document.NewObject("data", []any{
+		status("pending", "Placed, awaiting payment", true),
+		status("paid", "Paid, not yet shipped", true),
+		status("shipped", "Handed to the courier", false),
+		status("cancelled", "Cancelled before shipping", false),
+	}))
 }
 
 func resendConfirmation(r *web.Request) *web.Response {
