@@ -105,16 +105,22 @@ type RequiresScope struct {
 
 // Handle turns away guests and clients without the scope.
 func (s RequiresScope) Handle(r *web.Request, next web.Next) *web.Response {
-	client := Client(r)
-	switch {
+	var failure *Error
+	switch client := Client(r); {
 	case client == nil:
-		return web.Fail(NewError(CodeUnauthenticated, "Authenticate to use this endpoint."))
+		failure = NewError(CodeUnauthenticated, "Authenticate to use this endpoint.")
 	case !client.HasScope(s.Scope):
-		return web.Fail(NewError(CodeInsufficientScope, "This request needs the ["+s.Scope+"] scope.").
-			Meta("required_scope", s.Scope))
+		failure = NewError(CodeInsufficientScope, "This request needs the ["+s.Scope+"] scope.").
+			Meta("required_scope", s.Scope)
+	default:
+		return next(r)
+	}
+	// PHP checks scopes before it looks at an idempotency key, so the error is not kept for replays.
+	if state := stateOf(r.Context()); state != nil {
+		state.scopeDenied = true
 	}
 
-	return next(r)
+	return web.Fail(failure)
 }
 
 // API keys live in the api_keys table, as the PHP package's ApiKey model keeps them: only a
