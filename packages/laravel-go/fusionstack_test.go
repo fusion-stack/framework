@@ -226,3 +226,29 @@ func TestOnlyProductionTurnsTestKeysAwayUnlessTheyAreAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestUnknownRateLimitTiersFallBackToDefault(t *testing.T) {
+	limits := New(func(cfg *Config) { cfg.RateLimit.Tiers["sandbox"] = Tier{Limit: 3, Per: time.Minute} }).config.RateLimit
+	limit := func(client *ApiClient) int {
+		tier, _ := limits.tierFor(client)
+
+		return tier.Limit
+	}
+	for name, c := range map[string]struct {
+		client *ApiClient
+		want   int
+	}{
+		"a guest":                     {nil, 60},
+		"a client without a tier":     {&ApiClient{ID: "a"}, 300},
+		"a client in a tier":          {&ApiClient{ID: "b", RateLimitTier: "sandbox"}, 3},
+		"a client in a mistyped tier": {&ApiClient{ID: "c", RateLimitTier: "sandbx"}, 300},
+	} {
+		if got := limit(c.client); got != c.want {
+			t.Errorf("%s gets %d requests, want %d", name, got, c.want)
+		}
+	}
+	delete(limits.Tiers, "guest")
+	if got := limit(nil); got != 300 {
+		t.Errorf("without a guest tier, a guest gets %d requests", got)
+	}
+}

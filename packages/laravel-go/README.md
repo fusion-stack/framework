@@ -1,6 +1,6 @@
 # fusion-stack/laravel-go
 
-[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, HTTP and response caching, API keys with scopes, and idempotency keys. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
+[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, HTTP and response caching, API keys with scopes, idempotency keys and rate limits. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
 
 > Early work, developed in [`fusion-stack/framework`](https://github.com/fusion-stack/framework). It needs Go 1.27 and Laravel Go 0.4.
 
@@ -121,9 +121,17 @@ route.Post("/orders/{order}/cancel", cancel).Middleware(fusionstack.RequiresScop
 
 A POST, PATCH or DELETE with an `Idempotency-Key` runs once. Retries within a day get the stored response with `Idempotent-Replayed: true`, a retry that differs in version, query or body gets a `422 idempotency_key_mismatch`, and a retry while the first request still runs gets a `409 idempotency_in_progress`. Keys belong to the API client, then to a signed-in user, then to the guest's address. 5xx, 429 and 401 responses are not stored, so they can be retried. `Idempotency` in the config changes the methods, lifetime and cache store.
 
+## Rate limits
+
+Each client's tier allows a number of requests per window: guests get 60 a minute by address, and clients 300 unless their key names another tier. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`, and a request over the limit gets a `429 rate_limited` with `Retry-After`. Counts live in the default cache store, so every server must share it:
+
+```go
+cfg.RateLimit.Tiers["sandbox"] = fusionstack.Tier{Limit: 3, Per: time.Minute}
+```
+
 ## Not yet in this package
 
-Rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+Version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 

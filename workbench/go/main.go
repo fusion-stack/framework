@@ -34,6 +34,10 @@ func options() laravel.Options {
 		cfg.Resources = resources()
 		// The seeded keys are test keys with fixed values, which work wherever the playground runs.
 		cfg.TestKeysInProduction = true
+		// Conformance runs and the request console send many guest requests from one address, so
+		// guests get more than the default 60. Rate limiting itself is tried with the sandbox key.
+		cfg.RateLimit.Tiers["guest"] = fusionstack.Tier{Limit: 1000, Per: time.Minute}
+		cfg.RateLimit.Tiers["sandbox"] = fusionstack.Tier{Limit: 3, Per: time.Minute}
 		cfg.Versioning = &fusionstack.Versioning{
 			Latest:  "2026-11-30.atlas",
 			Default: "2026-06-01",

@@ -171,7 +171,7 @@ jobs:
           for _ in $(seq 60); do curl -sf localhost:8020/up >/dev/null && exit 0; sleep 1; done
           cat /tmp/playground.log; exit 1
       # Only the areas the Go package covers so far.
-      - run: npx vitest run -t '^(errors|request-ids|versioning|deprecation|queries|caching|auth|idempotency)\.yaml '
+      - run: npx vitest run -t '^(errors|request-ids|versioning|deprecation|queries|caching|auth|idempotency|rate-limits)\.yaml '
         working-directory: spec
         env:
           FUSION_STACK_CONFORMANCE_URL: http://localhost:8020
