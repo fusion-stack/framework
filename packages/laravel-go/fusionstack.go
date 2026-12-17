@@ -33,6 +33,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -72,6 +73,8 @@ type Config struct {
 	APIKeys bool
 	// TestKeysInProduction accepts fs_test_ keys when APP_ENV is production. Off by default.
 	TestKeysInProduction bool
+	// Idempotency runs requests with an Idempotency-Key once.
+	Idempotency Idempotency
 }
 
 func (c *Config) resource(kind string) *Resource {
@@ -101,6 +104,10 @@ func New(configure ...func(cfg *Config)) *FusionStack {
 		ResponseCache: ResponseCache{Enabled: true},
 		Auth:          true,
 		APIKeys:       true,
+		Idempotency: Idempotency{
+			Enabled: true, Methods: []string{http.MethodPost, http.MethodPatch, http.MethodDelete},
+			TTL: 24 * time.Hour, Lock: time.Minute,
+		},
 	}
 	for _, change := range configure {
 		change(&cfg)
@@ -150,7 +157,9 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	state.client = client
 	reg := f.registry
 	if reg == nil {
-		return f.applyHTTPCache(r, state, "", next(r))
+		return f.guardIdempotency(r, state, "", func(r *web.Request) *web.Response {
+			return f.applyHTTPCache(r, state, "", next(r))
+		})
 	}
 
 	// Errors here have no version yet, so they are sent without the version's headers.
@@ -173,16 +182,21 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 		legacy, frozen := reg.legacyHandler(route, version)
 		changes := reg.changesAfter(version, frozen)
 		state.version, state.changes = &version, changes
-		if failure := upgradeRequest(r, state, route); failure != nil {
-			return reg.headers(version, web.Fail(failure))
-		}
-		if legacy != nil {
-			res = legacy.Respond(r)
-		} else {
-			res = next(r)
-		}
-		res = f.applyHTTPCache(r, state, variant(version, changes), res)
-		transformResponse(res, changes, route, state.requestTypes)
+		res = f.guardIdempotency(r, state, version.String(), func(r *web.Request) *web.Response {
+			if failure := upgradeRequest(r, state, route); failure != nil {
+				return web.Fail(failure)
+			}
+			var res *web.Response
+			if legacy != nil {
+				res = legacy.Respond(r)
+			} else {
+				res = next(r)
+			}
+			res = f.applyHTTPCache(r, state, variant(version, changes), res)
+			transformResponse(res, changes, route, state.requestTypes)
+
+			return res
+		})
 	}
 
 	return reg.headers(version, res)
@@ -210,6 +224,8 @@ type requestState struct {
 	route string
 	// client is the API client, or nil for a guest.
 	client *ApiClient
+	// scopeDenied is whether RequiresScope turned the request away.
+	scopeDenied bool
 	// cacheControl is the route's own Cache-Control, from CacheControl middleware.
 	cacheControl string
 	// requestTypes are the resource types in the request body.
