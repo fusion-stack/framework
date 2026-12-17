@@ -1,10 +1,18 @@
 package fusionstack
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"go.laravel.com/web"
+
+	"github.com/fusion-stack/laravel-go/document"
 )
 
 func TestGeneratedRequestIDsAreReqAndALowercaseULID(t *testing.T) {
@@ -128,5 +136,53 @@ func TestGlobsMatchLikeLaravelsStrIs(t *testing.T) {
 		if glob(c.pattern, c.text) != c.match {
 			t.Errorf("glob(%q, %q) = %v", c.pattern, c.text, !c.match)
 		}
+	}
+}
+
+var renameFullName = VersionChange{
+	Description: "customer.name renamed to customer.full_name",
+	Resources:   []string{"customers"},
+	TransformRequest: func(doc *document.Object) {
+		document.RenameAttribute(doc, []string{"customers"}, "name", "full_name")
+	},
+	TransformResponse: func(doc any) {
+		document.RenameAttribute(doc, []string{"customers"}, "full_name", "name")
+	},
+}
+
+func TestOlderRequestBodiesAreUpgradedBeforeTheHandlerReadsThem(t *testing.T) {
+	r := &web.Request{Request: httptest.NewRequest(http.MethodPost, "/v1/customers",
+		strings.NewReader(`{"data":{"type":"customers","attributes":{"name":"Ada","email":"ada@example.org"}}}`))}
+	r.Header.Set("Content-Type", "application/vnd.api+json")
+	state := &requestState{changes: []VersionChange{renameFullName}}
+	if err := upgradeRequest(r, state, "POST /v1/customers"); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(r.Body)
+	if string(body) != `{"data":{"type":"customers","attributes":{"full_name":"Ada","email":"ada@example.org"}}}` {
+		t.Fatalf("the handler reads %s", body)
+	}
+	if r.ContentLength != int64(len(body)) {
+		t.Errorf("Content-Length is %d for %d bytes", r.ContentLength, len(body))
+	}
+	if !slices.Equal(state.requestTypes, []string{"customers"}) {
+		t.Errorf("request types are %v", state.requestTypes)
+	}
+}
+
+func TestErrorsAboutARequestBodyNameItsFieldsAsTheClientSentThem(t *testing.T) {
+	errorFor := func(requestTypes []string) string {
+		res := web.Text(`{"errors":[{"status":"422","source":{"pointer":"/data/attributes/full_name"}}]}`).
+			WithHeader("Content-Type", ContentType)
+		transformResponse(res, []VersionChange{renameFullName}, "POST /v1/customers", requestTypes)
+
+		return string(res.Body)
+	}
+	if got := errorFor([]string{"customers"}); !strings.Contains(got, `"/data/attributes/name"`) {
+		t.Errorf("an error about a customers body points at %s", got)
+	}
+	// Without a customers body, the customers change does not apply to an error.
+	if got := errorFor(nil); !strings.Contains(got, `"/data/attributes/full_name"`) {
+		t.Errorf("an error about another body points at %s", got)
 	}
 }

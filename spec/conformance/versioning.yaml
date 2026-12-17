@@ -72,6 +72,19 @@
     status: 200
     json: { data: { type: customers, attributes: { full_name: '/./', name: $absent } } }
 
+- name: older versions send a renamed field under its old name, and the body is upgraded
+  request:
+    method: POST
+    path: /v1/customers
+    headers: { Api-Version: 2026-06-01 }
+    # The invalid email keeps the customer from being created; name passing shows it was renamed.
+    json: { data: { type: customers, attributes: { name: Ada Lovelace, email: not-an-email } } }
+  response:
+    status: 422
+    json:
+      errors:
+        - { code: validation_failed, detail: This field must be a valid email address., source: { pointer: /data/attributes/email } }
+
 - name: an endpoint added in a newer version is not found for older versions
   request: { method: GET, path: /v1/customers/1/orders, headers: { Api-Version: 2026-06-01 } }
   response:
