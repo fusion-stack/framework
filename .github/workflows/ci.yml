@@ -138,6 +138,42 @@ jobs:
         env:
           FUSION_STACK_CONFORMANCE_URL: http://localhost:8000
 
+  # One job for the Go package's checks and its playground's conformance run, to save runner time.
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: packages/laravel-go/go.mod
+          cache-dependency-path: |
+            packages/laravel-go/go.sum
+            workbench/go/go.sum
+      - name: Style
+        run: test -z "$(gofmt -l packages/laravel-go workbench/go | tee /dev/stderr)"
+      - name: Vet and test
+        run: |
+          (cd packages/laravel-go && go vet ./... && go test ./...)
+          (cd workbench/go && go vet ./...)
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Serve the playground
+        working-directory: workbench/go
+        run: |
+          go build -o /tmp/playground .
+          APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=production APP_DEBUG=false SERVER_PORT=8020 /tmp/playground > /tmp/playground.log 2>&1 &
+          for _ in $(seq 60); do curl -sf localhost:8020/up >/dev/null && exit 0; sleep 1; done
+          cat /tmp/playground.log; exit 1
+      # Only the areas the Go package covers so far.
+      - run: npx vitest run -t '^(errors|request-ids|versioning|deprecation)\.yaml '
+        working-directory: spec
+        env:
+          FUSION_STACK_CONFORMANCE_URL: http://localhost:8020
+
   rust:
     name: Rust
     runs-on: ubuntu-latest

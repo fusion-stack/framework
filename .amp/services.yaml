@@ -26,6 +26,20 @@ services:
       url: /
       title: Rust playground API
       description: Request console for the workbench API built with fusion-stack-laravel-rust (Laravel for Rust). Restarting the service reseeds the database.
+  playground-go:
+    # The core of the /v1 API (errors, request IDs and versioning), served by workbench/go with
+    # fusion-stack/laravel-go. Its data lives in memory.
+    command: >-
+      PATH="$HOME/.local/go/bin:$PATH" go build -o ../../.amp/in/fusion-stack-go-playground . &&
+      APP_KEY="base64:$(head -c32 /dev/urandom | base64)" APP_ENV=local APP_DEBUG=false
+      SERVER_HOST=0.0.0.0 SERVER_PORT="$PORT" ../../.amp/in/fusion-stack-go-playground
+    cwd: workbench/go
+    port: 8020
+    health: /up
+    portal:
+      url: /v1/orders/1
+      title: Go playground API
+      description: The core of the workbench API built with fusion-stack/laravel-go (Laravel Go). Errors, request IDs and versioning only so far.
   nuxt:
     # The @fusion-stack/nuxt playground app, calling the playground API (SSR direct, browser via a Nitro proxy).
     command: >-
