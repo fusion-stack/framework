@@ -26,6 +26,7 @@ const union = [
 const targets: [string, string][] = [
   ['packages/laravel/resources/error-codes.json', source],
   ['packages/laravel-rust/resources/error-codes.json', source],
+  ['packages/laravel-go/resources/error-codes.json', source],
   ['packages/sdk-ts/src/error-codes.ts', union],
   // Test data: the addresses a webhook delivery may and may not connect to.
   ['packages/laravel/tests/Fixtures/webhook-addresses.json', addresses],

@@ -51,7 +51,20 @@ install_rust() {
   rustup default 1.99.0
 }
 
+install_go() {
+  # Laravel Go needs Go 1.27.
+  local version=go1.27.5
+  if [[ "$("$HOME/.local/go/bin/go" version 2>/dev/null)" == *"$version "* ]]; then
+    echo "    $version already installed"
+    return
+  fi
+  mkdir -p "$HOME/.local"
+  rm -rf "$HOME/.local/go"
+  curl -sSfL "https://go.dev/dl/$version.linux-amd64.tar.gz" | tar -C "$HOME/.local" -xz
+}
+
 step "Install PHP 8.4 and Composer" install_php
+step "Install Go 1.27" install_go
 step "Install Rust 1.99" install_rust
 step "Configure PHP" configure_php
 step "Install Composer dependencies" composer install --no-interaction --no-progress
