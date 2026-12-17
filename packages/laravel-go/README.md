@@ -1,6 +1,6 @@
 # fusion-stack/laravel-go
 
-[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, and HTTP and response caching. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
+[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, HTTP and response caching, and API keys with scopes. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
 
 > Early work, developed in [`fusion-stack/framework`](https://github.com/fusion-stack/framework). It needs Go 1.27 and Laravel Go 0.4.
 
@@ -101,9 +101,25 @@ route.Get("/orders/{order}", ordersShow).
 fusionstack.FlushResponses(r, "orders", "orders:5")
 ```
 
+## API keys and scopes
+
+Requests with `Authorization: Bearer fs_live_…` or `fs_test_…` are resolved to an `ApiClient` from the `api_keys` table, which the package's migration creates. Only a SHA-256 hash of each key is stored. A key's pinned version applies when a request has no `Api-Version` header, and production turns `fs_test_` keys away unless `TestKeysInProduction` is on. `ClientResolver` adds your own authentication, tried first:
+
+```go
+id, plain, err := fusionstack.IssueAPIKey(ctx, fusionstack.IssueKey{
+	Name: "Acme", Scopes: []string{"orders:*"}, Version: "2026-11-30.atlas",
+})
+```
+
+`RequiresScope` turns away guests with a `401 unauthenticated` and clients without the scope with a `403 insufficient_scope`. `*` grants every scope, and `orders:*` every `orders:` scope. `fusionstack.Client(r)` returns the request's client, or nil for a guest:
+
+```go
+route.Post("/orders/{order}/cancel", cancel).Middleware(fusionstack.RequiresScope{Scope: "orders:write"})
+```
+
 ## Not yet in this package
 
-Idempotency, API keys and scopes, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+Idempotency, rate limits, version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 

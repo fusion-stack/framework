@@ -186,3 +186,43 @@ func TestErrorsAboutARequestBodyNameItsFieldsAsTheClientSentThem(t *testing.T) {
 		t.Errorf("an error about another body points at %s", got)
 	}
 }
+
+func TestScopesMatchExactlyOrByWildcard(t *testing.T) {
+	client := &ApiClient{Scopes: []string{"orders:*", "customers:read"}}
+	for scope, want := range map[string]bool{
+		"orders:write":    true,
+		"customers:read":  true,
+		"customers:write": false,
+		// orders:* covers orders: scopes, not scopes that only start with orders.
+		"ordersx:read": false,
+	} {
+		if client.HasScope(scope) != want {
+			t.Errorf("HasScope(%q) = %v", scope, !want)
+		}
+	}
+	if !(&ApiClient{Scopes: []string{"*"}}).HasScope("anything") {
+		t.Error("* does not grant every scope")
+	}
+	if (&ApiClient{}).HasScope("orders:read") {
+		t.Error("a client without scopes has one")
+	}
+}
+
+func TestOnlyProductionTurnsTestKeysAwayUnlessTheyAreAllowed(t *testing.T) {
+	for _, c := range []struct {
+		key                 string
+		production, allowed bool
+		want                bool
+	}{
+		{"fs_test_abc", true, false, true},
+		{"fs_test_abc", true, true, false},
+		{"fs_test_abc", false, false, false},
+		{"fs_live_abc", true, false, false},
+		// The prefix is what counts, not fs_test_ somewhere in the key.
+		{"fs_live_fs_test_", true, false, false},
+	} {
+		if got := keyTurnedAway(c.key, c.production, c.allowed); got != c.want {
+			t.Errorf("keyTurnedAway(%q, %v, %v) = %v", c.key, c.production, c.allowed, got)
+		}
+	}
+}

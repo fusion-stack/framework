@@ -84,6 +84,9 @@ func (c CacheResponse) Handle(r *web.Request, next web.Next) *web.Response {
 	store := responseStore(r, state.stack.config.ResponseCache.Store)
 
 	var account any = "guest"
+	if client := state.client; client != nil {
+		account = client.ID
+	}
 	if c.Shared {
 		account = nil
 	}
