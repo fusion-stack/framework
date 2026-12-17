@@ -58,6 +58,10 @@ type Config struct {
 	PageSize, MaxPageSize int
 	// MaxIncludeDepth is how deep include paths may nest (api.query.max_include_depth, 3).
 	MaxIncludeDepth int
+	// HTTPCache sets the Cache-Control, ETag and Vary of GET responses.
+	HTTPCache HTTPCache
+	// ResponseCache keeps the responses of routes with CacheResponse.
+	ResponseCache ResponseCache
 }
 
 func (c *Config) resource(kind string) *Resource {
@@ -79,7 +83,11 @@ type FusionStack struct {
 
 // New returns the package with the default settings, changed by each configure function.
 func New(configure ...func(cfg *Config)) *FusionStack {
-	cfg := Config{RequestIDs: true, ErrorPaths: []string{"*"}, PageSize: 25, MaxPageSize: 100, MaxIncludeDepth: 3}
+	cfg := Config{
+		RequestIDs: true, ErrorPaths: []string{"*"}, PageSize: 25, MaxPageSize: 100, MaxIncludeDepth: 3,
+		HTTPCache:     HTTPCache{ETags: true, CacheControl: "private, no-cache", Vary: []string{VersionHeader, "Authorization", "Accept"}},
+		ResponseCache: ResponseCache{Enabled: true},
+	}
 	for _, change := range configure {
 		change(&cfg)
 	}
@@ -101,11 +109,12 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 	}
 
 	app.Errors(web.Errors{Render: f.render})
-	if f.config.RequestIDs {
-		app.Middleware(func(m *laravel.Middleware) {
+	app.Middleware(func(m *laravel.Middleware) {
+		if f.config.RequestIDs {
 			m.Global.Prepend(requestIDs{})
-		})
-	}
+		}
+		m.Global.Append(defaultCacheControl{})
+	})
 
 	return nil
 }
@@ -118,7 +127,7 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	r = r.WithContext(context.WithValue(r.Context(), stateKey{}, state))
 	reg := f.registry
 	if reg == nil {
-		return next(r)
+		return f.applyHTTPCache(r, state, "", next(r))
 	}
 
 	// Errors here have no version yet, so they are sent without the version's headers.
@@ -144,10 +153,22 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 		} else {
 			res = next(r)
 		}
+		res = f.applyHTTPCache(r, state, variant(version, changes), res)
 		transformResponse(res, changes, route, state.requestTypes)
 	}
 
 	return reg.headers(version, res)
+}
+
+// variant names a version and the changes newer than it, for what differs between versions,
+// such as ETags.
+func variant(version Version, changes []VersionChange) string {
+	descriptions := make([]string, len(changes))
+	for i, change := range changes {
+		descriptions[i] = change.Description
+	}
+
+	return version.String() + "\n" + strings.Join(descriptions, ",")
 }
 
 // requestState is what the middleware learned about a request, for its handler's queries.
@@ -159,6 +180,8 @@ type requestState struct {
 	changes []VersionChange
 	// route is the route as version changes name it, such as GET /v1/orders/{order}.
 	route string
+	// cacheControl is the route's own Cache-Control, from CacheControl middleware.
+	cacheControl string
 	// requestTypes are the resource types in the request body.
 	requestTypes []string
 }
