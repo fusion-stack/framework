@@ -77,6 +77,9 @@ type Config struct {
 	Idempotency Idempotency
 	// RateLimit limits each client's requests by its tier.
 	RateLimit RateLimit
+	// TrackUsage records which versions each client uses, a row a day in api_version_usage
+	// (api.versions.track_usage), and adds its migration. On by default; it needs a database.
+	TrackUsage bool
 }
 
 func (c *Config) resource(kind string) *Resource {
@@ -106,6 +109,7 @@ func New(configure ...func(cfg *Config)) *FusionStack {
 		ResponseCache: ResponseCache{Enabled: true},
 		Auth:          true,
 		APIKeys:       true,
+		TrackUsage:    true,
 		Idempotency: Idempotency{
 			Enabled: true, Methods: []string{http.MethodPost, http.MethodPatch, http.MethodDelete},
 			TTL: 24 * time.Hour, Lock: time.Minute,
@@ -138,6 +142,9 @@ func (f *FusionStack) Register(app *laravel.Registrar) error {
 	f.production = app.Config().App.Env == config.Production
 	if f.config.Auth && f.config.APIKeys {
 		app.Migrations(apiKeysMigration)
+	}
+	if f.config.TrackUsage && f.config.Versioning != nil {
+		app.Migrations(versionUsageMigration)
 	}
 	app.Errors(web.Errors{Render: f.render})
 	app.Middleware(func(m *laravel.Middleware) {
@@ -182,6 +189,9 @@ func (f *FusionStack) Handle(r *web.Request, next web.Next) *web.Response {
 	version, failure := reg.resolve(requested, date.Now(r))
 	if failure != nil {
 		return web.Fail(failure)
+	}
+	if f.config.TrackUsage && client != nil {
+		recordUsage(r, client, version)
 	}
 
 	route := state.route

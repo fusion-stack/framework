@@ -1,6 +1,6 @@
 # fusion-stack/laravel-go
 
-[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, HTTP and response caching, API keys with scopes, idempotency keys and rate limits. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
+[Fusion Stack](https://fusion-stack.dev) for [Laravel Go](https://laravel.com/go/docs): date-based API versioning, deprecation headers, request IDs, one JSON:API error format, JSON:API queries with includes, sparse fieldsets, filters, sorts and pagination, HTTP and response caching, API keys with scopes, idempotency keys, rate limits and version usage tracking. It sends what the `fusion-stack/laravel` PHP package sends, so `@fusion-stack/client`, `@fusion-stack/nuxt` and the docs work unchanged against it.
 
 > Early work, developed in [`fusion-stack/framework`](https://github.com/fusion-stack/framework). It needs Go 1.27 and Laravel Go 0.4.
 
@@ -129,9 +129,13 @@ Each client's tier allows a number of requests per window: guests get 60 a minut
 cfg.RateLimit.Tiers["sandbox"] = fusionstack.Tier{Limit: 3, Per: time.Minute}
 ```
 
+## Version usage
+
+Each request from an API client records that client's version for the day in `api_version_usage`, one row per client, version and UTC day, so you can see who still uses a version before you retire it. The cache keeps it to one write a day per client and version. `TrackUsage: false` turns it off.
+
 ## Not yet in this package
 
-Version usage, webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
+Webhooks, the OpenAPI document, docs and console commands are in the PHP package and planned here.
 
 ## License
 
