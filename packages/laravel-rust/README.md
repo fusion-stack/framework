@@ -8,7 +8,7 @@
 cargo add fusion-stack-laravel-rust
 ```
 
-The library is named `fusion_stack`. It needs Rust 1.99 or newer and `laravel-rust` 0.1.2 or a later 0.1 release.
+The library is named `fusion_stack`. It needs Rust 1.99 or newer and `laravel-rust` 0.5 or a later 0.5 release.
 
 ## Setup
 

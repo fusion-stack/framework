@@ -2,7 +2,7 @@
 
 Fusion Stack runs on [Laravel for Rust](https://laravel.com/rust/docs) as well as on Laravel. The crate, [`fusion-stack-laravel-rust`](https://crates.io/crates/fusion-stack-laravel-rust), sends exactly what the PHP package sends: the same error documents, headers, versions, queries and OpenAPI document. `@fusion-stack/client`, `@fusion-stack/nuxt` and everything else that talks HTTP work unchanged against either backend, and both packages pass the same HTTP conformance cases on every change.
 
-You need Rust 1.99 or newer and a Laravel for Rust app (`laravel-rust` 0.1.2 or a later 0.1 release). To create one, follow the framework's [installation guide](https://laravel.com/rust/docs/installation).
+You need Rust 1.99 or newer and a Laravel for Rust app (`laravel-rust` 0.5 or a later 0.5 release). To create one, follow the framework's [installation guide](https://laravel.com/rust/docs/installation).
 
 ## Install the crate
 

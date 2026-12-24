@@ -98,12 +98,14 @@ fn main() -> ExitCode {
     configure().run()
 }
 
+laravel::db::migrations!(fn migrations = "database/migrations");
+
 fn configure() -> laravel::foundation::ApplicationBuilder {
     let api = fusion_stack();
     let provider = api.clone();
 
     Application::configure()
-        .with_migrations(laravel::db::migrations!("database/migrations"))
+        .with_migrations(migrations())
         .with_seeders(|seeders, _| {
             seeders.discover(env!("CARGO_CRATE_NAME"));
         })
