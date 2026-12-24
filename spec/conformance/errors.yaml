@@ -26,7 +26,7 @@
     headers: { Content-Type: application/vnd.api+json, Allow: "GET, HEAD" }
     json:
       errors:
-        - { status: "405", code: method_not_allowed, title: Method Not Allowed }
+        - { status: "405", code: method_not_allowed, title: Method Not Allowed, detail: "The DELETE method is not supported for route v1/orders/1. Supported methods: GET, HEAD." }
 
 - name: invalid input is a validation_failed error pointing at the field, without naming it
   request:

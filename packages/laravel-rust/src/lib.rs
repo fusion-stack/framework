@@ -515,10 +515,12 @@ impl ServiceProvider for FusionStack {
         app.middleware().append(http_cache::DefaultCacheControl);
         // The api_keys, api_version_usage and webhook tables, as the PHP package's migrations make them.
         #[cfg(feature = "database")]
-        app.migrations()
-            .add(laravel::db::migrations!("database/migrations"));
+        app.migrations().add(migrations());
     }
 }
+
+#[cfg(feature = "database")]
+laravel::db::migrations!(fn migrations = "database/migrations");
 
 impl Middleware for FusionStack {
     fn handle(

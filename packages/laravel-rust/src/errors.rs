@@ -451,11 +451,18 @@ fn objects(error: &laravel::Error, request: &Request, status: u16) -> Vec<Value>
 
     let code = ApiErrorCode::for_status(status);
     let path = request.path().trim_start_matches('/');
+    // Laravel for Rust answers unknown API URIs with a fallback route of its own, registered as
+    // `{fallback}`, and has no public check for one, so a request on it matched no route of ours.
+    let unmatched = request
+        .current_route()
+        .is_none_or(|route| route.uri().ends_with("{fallback}"));
     let detail = if status >= 500 {
         "An unexpected error occurred.".to_owned()
-    } else if request.current_route().is_none() && status == 404 {
+    } else if unmatched && status == 404 {
         format!("The route {path} could not be found.")
-    } else if request.current_route().is_none() && status == 405 {
+    } else if status == 405 && laravel::context::get_hidden::<String>(ALLOWED).is_some() {
+        // A wrong method still carries the route its path matched, so `AllowHeader` having
+        // recorded the allowed methods is what marks the framework's own 405.
         format!(
             "The {} method is not supported for route {path}. Supported methods: {}.",
             request.method(),

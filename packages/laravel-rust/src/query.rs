@@ -26,7 +26,7 @@ use std::sync::Arc;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use laravel::db::{self, AnyRow, Builder, FromRow, col};
+use laravel::db::{self, Builder, FromRow, col};
 use laravel::http::{Request, Response};
 use serde_json::{Map, Value, json};
 
@@ -309,7 +309,7 @@ pub(crate) fn json_api(document: Value) -> Response {
 pub(crate) struct Row(pub(crate) Map<String, Value>);
 
 impl FromRow for Row {
-    fn from_row(row: &AnyRow) -> laravel::Result<Self> {
+    fn from_row(row: &db::Row) -> laravel::Result<Self> {
         let mut map = Map::new();
         for name in row.column_names() {
             let value = if let Ok(value) = row.try_get::<Option<i64>>(name) {
